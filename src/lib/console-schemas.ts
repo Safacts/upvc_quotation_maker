@@ -112,9 +112,12 @@ export const measuredItemSchema = z.object({
   units: numberish(1).refine((n) => n >= 0, { message: "Units cannot be negative" }),
   rate: numberish(0).refine((n) => n >= 0, { message: "Rate cannot be negative" }),
   bom: z.object({
-    profile: z.object({ system: text(100), color: text(50) }),
-    glass: z.object({ type: text(100), thickness: text(20) }),
-    hardware: z.array(z.object({ name: text(200), quantity: numberish(1).refine((n) => n >= 0) })).max(50),
+    // Older measured rows were persisted with `bom_config = {}`. Keep those
+    // rows editable: nested defaults must run even when the outer object is
+    // present but empty (an outer `.default()` alone only handles undefined).
+    profile: z.object({ system: text(100), color: text(50) }).default({ system: "", color: "white" }),
+    glass: z.object({ type: text(100), thickness: text(20) }).default({ type: "", thickness: "" }),
+    hardware: z.array(z.object({ name: text(200), quantity: numberish(1).refine((n) => n >= 0) })).max(50).default([]),
   }).default({ profile: { system: "", color: "white" }, glass: { type: "", thickness: "" }, hardware: [] }),
 });
 export type MeasuredItemInput = z.input<typeof measuredItemSchema>;
