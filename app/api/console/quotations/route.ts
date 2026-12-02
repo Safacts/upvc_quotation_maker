@@ -281,38 +281,23 @@ export async function POST(request: NextRequest) {
     }
     const data = parsed.data;
 
-    // A blank draft is useful as the editor's first workspace, but repeated
-    // autosaves/new-editor visits must not create an endless list of blanks.
-    // Check child tables rather than trusting totals: a quotation with no
-    // measured or unmeasured rows is the only kind considered empty.
-    if (data.measured_items.length === 0 && data.unmeasured_items.length === 0) {
-      const quotations = await supaGet("quotations", {
-        client_id: "eq." + clientId,
-        select: "id",
-      });
-      if (Array.isArray(quotations) && quotations.length > 0) {
-        const measured = await supaGet("measured_items", {
-          client_id: "eq." + clientId,
-          select: "quotation_id",
-        });
-        const unmeasured = await supaGet("unmeasured_items", {
-          client_id: "eq." + clientId,
-          select: "quotation_id",
-        });
-        const itemQuoteIds = new Set(
-          [...(Array.isArray(measured) ? measured : []), ...(Array.isArray(unmeasured) ? unmeasured : [])]
-            .map((row: any) => String(row.quotation_id)),
-        );
-        const existingBlank = quotations.find((row: any) => !itemQuoteIds.has(String(row.id)));
-        if (existingBlank) {
-          return consoleJson(
-            {
-              error: "Only one empty quotation is allowed",
-              existing_id: existingBlank.id,
-            },
-            409,
-          );
-        }
+    // Ensure quote_no is never blank (UNIQUE(quote_no) would reject two blanks).
+    let quoteNo = data.quote_no;
+    if (!quoteNo) {
+      try {
+        const rpcNo = await supabaseRpc("get_next_quote_number", { cid: clientId });
+        const normalized = typeof rpcNo === "string" ? rpcNo.replace(/^"|"$/g, "").trim() : "";
+        if (normalized && normalized !== "null") quoteNo = normalized;
+      } catch {
+        // Fallback below if RPC is unavailable (or mocked out in unit tests).
+      }
+      if (!quoteNo) {
+        const d = new Date();
+        const pad = (n: number) => String(n).padStart(2, "0");
+        const datePart = `${pad(d.getDate())}${pad(d.getMonth() + 1)}${d.getFullYear()}`;
+        const prefix = clientId.replace(/[^a-zA-Z0-9]/g, "").toUpperCase() || "QUOTE";
+        const suffix = `${Date.now().toString().slice(-4)}${Math.floor(Math.random() * 90 + 10)}`;
+        quoteNo = `${prefix}-${datePart}-${suffix}`;
       }
     }
 
@@ -336,7 +321,7 @@ export async function POST(request: NextRequest) {
 
     const inserted = await supaPostSafe("quotations", {
       client_id: clientId,
-      quote_no: data.quote_no,
+      quote_no: quoteNo,
       date: data.date || new Date().toISOString().slice(0, 10),
       customer_name: data.customer_name,
       contact_no: data.contact_no,
@@ -408,8 +393,9 @@ export async function POST(request: NextRequest) {
     }
 
     const totals = quotationTotals(row, data.measured_items, data.unmeasured_items);
-    return consoleJson({ id: row.id, quote_no: row.quote_no, totals }, 201);
+    return consoleJson({ id: row.id, quote_no: row.quote_no || quoteNo, totals }, 201);
   } catch (e: any) {
-    return consoleJson({ error: String(e?.message ?? e) }, 500);
+    const status = e?.status === 400 || e?.status === 409 ? e.status : 500;
+    return consoleJson({ error: String(e?.message ?? e) }, status);
   }
 }

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useConsole, useConsoleStatus, useConsoleAction } from "../ConsoleShell";
 import { useUI } from "@/lib/hooks/useUI";
+import type { WindowBom } from "@/lib/quotation-editor";
 
 function WhatsAppIcon({ size = 12 }: { size?: number }) {
   return (
@@ -149,6 +150,7 @@ export interface MeasuredRow {
   height: string;
   units: string;
   rate: string;
+  bom?: WindowBom;
 }
 
 export interface UnmeasuredRow {
@@ -231,6 +233,26 @@ export function blankHeader(gstPercentage = 18): QuotationHeader {
   };
 }
 
+function isAllowedStatusChoice(fromRaw: string, toRaw: string): boolean {
+  const from = (fromRaw || "draft").trim().toLowerCase();
+  const to = (toRaw || "draft").trim().toLowerCase();
+  if (from === to) return true;
+  if (["draft", "sent", "viewed"].includes(from)) {
+    return ["sent", "viewed", "approved", "rejected", "expired", "cancelled"].includes(to);
+  }
+  if (["rejected", "expired", "cancelled"].includes(from)) {
+    return ["sent", "viewed"].includes(to);
+  }
+  const linear: Record<string, string> = {
+    approved: "in_production",
+    in_production: "dispatched",
+    dispatched: "installed",
+    installed: "invoiced",
+    invoiced: "paid",
+  };
+  return linear[from] === to;
+}
+
 export default function QuotationEditor({
   quotationId,
   initial,
@@ -268,8 +290,17 @@ export default function QuotationEditor({
   const { autoExpandDescription, setAutoExpandDescription, includeCadInPdf, setIncludeCadInPdf } = useUI();
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(quotationId);
+  const [serverStatus, setServerStatus] = useState<string>(initial.header.status || "draft");
+  const serverStatusRef = useRef<string>(initial.header.status || "draft");
+  const [recoverableDraft, setRecoverableDraft] = useState<{
+    header: QuotationHeader;
+    measured: MeasuredRow[];
+    unmeasured: UnmeasuredRow[];
+    savedAt: string;
+  } | null>(null);
 
   const gridRef = useRef<HTMLTableSectionElement>(null);
+  const draftStorageKey = `vc:draft:${clientId}:${savedId || "new"}`;
 
   // The browser-level net under the in-app Esc dirty-check. It only covers tab
   // close / reload / back, where we get a generic dialog and no chance to offer
@@ -307,7 +338,58 @@ export default function QuotationEditor({
   const markDirty = useCallback(() => {
     editRevision.current += 1;
     setDirty(true);
+    setSaveError(null);
   }, []);
+
+  // ---- Local draft recovery (survives offline, refresh, or missing customer) ----
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(`vc:draft:${clientId}:${quotationId || "new"}`);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || !parsed.header) return;
+      const ageMs = Date.now() - Number(parsed.ts || 0);
+      if (ageMs > 7 * 24 * 60 * 60 * 1000) {
+        window.localStorage.removeItem(`vc:draft:${clientId}:${quotationId || "new"}`);
+        return;
+      }
+      const hasContent =
+        Boolean(String(parsed.header.customer_name || "").trim()) ||
+        (Array.isArray(parsed.measured) && parsed.measured.some((m: any) => m.code || m.description || m.width || m.height || m.rate)) ||
+        (Array.isArray(parsed.unmeasured) && parsed.unmeasured.some((u: any) => u.description || u.rate));
+      if (hasContent) {
+        setRecoverableDraft({
+          header: parsed.header,
+          measured: Array.isArray(parsed.measured) && parsed.measured.length ? parsed.measured : [emptyMeasured()],
+          unmeasured: Array.isArray(parsed.unmeasured) ? parsed.unmeasured : [],
+          savedAt: String(parsed.savedAt || ""),
+        });
+      }
+    } catch {
+      // Ignore storage errors (private mode / tests).
+    }
+  }, [clientId, quotationId]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const t = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({
+            header,
+            measured,
+            unmeasured,
+            ts: Date.now(),
+            savedAt: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+          }),
+        );
+      } catch {
+        // Ignore storage errors.
+      }
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [dirty, draftStorageKey, header, measured, unmeasured]);
 
   const setHeaderField = useCallback(
     <K extends keyof QuotationHeader>(field: K, value: QuotationHeader[K]) => {
@@ -413,206 +495,280 @@ export default function QuotationEditor({
     [markDirty],
   );
 
-  // ---- Save ---------------------------------------------------------------
-  const save = useCallback(async () => {
-    if (saveInFlight.current) return;
-    setFieldErrors({});
+  // ---- Shared validation & payload builder --------------------------------
+  const validateForm = useCallback(
+    (strictContact = false) => {
+      const errors: Record<string, string> = {};
+      if (!header.customer_name.trim()) {
+        errors.customer_name = "Customer name is required";
+      }
+      const emailErr = validateEmail(header.email);
+      if (emailErr) {
+        errors.email = emailErr;
+      }
+      if ((header.contact_no || "").trim().length > 40) {
+        errors.contact_no = "Phone must be 40 characters or fewer";
+      } else if (strictContact) {
+        // Non-blocking warning is handled onBlur; keep save permissive for landlines/multiple numbers.
+      }
+      const gst = Number(header.gst_percentage);
+      if (header.include_gst && (isNaN(gst) || gst < 0 || gst > 100)) {
+        errors.gst_percentage = "GST must be between 0% and 100%";
+      }
+      const transport = Number(header.transport_cost);
+      if (header.transport_cost && (isNaN(transport) || transport < 0)) {
+        errors.transport_cost = "Transport cost cannot be negative";
+      }
+      const advance = Number(header.advance_paid);
+      if (header.advance_paid && (isNaN(advance) || advance < 0)) {
+        errors.advance_paid = "Advance paid cannot be negative";
+      }
+      const discount = Number(header.discount_amount);
+      if (header.discount_amount && (isNaN(discount) || discount < 0)) {
+        errors.discount_amount = "Discount cannot be negative";
+      }
+      const discPct = Number(header.discount_percentage);
+      if (header.discount_percentage && (isNaN(discPct) || discPct < 0 || discPct > 100)) {
+        errors.discount_percentage = "Discount percentage must be between 0% and 100%";
+      }
 
-    // Comprehensive client-side validation check
-    const errors: Record<string, string> = {};
-    if (!header.customer_name.trim()) {
-      errors.customer_name = "Customer name is required";
-    }
-    const emailErr = validateEmail(header.email);
-    if (emailErr) {
-      errors.email = emailErr;
-    }
-    const phoneErr = validatePhone(header.contact_no);
-    if (phoneErr) {
-      errors.contact_no = phoneErr;
-    }
-    const gst = Number(header.gst_percentage);
-    if (header.include_gst && (isNaN(gst) || gst < 0 || gst > 100)) {
-      errors.gst_percentage = "GST must be between 0% and 100%";
-    }
-    const transport = Number(header.transport_cost);
-    if (header.transport_cost && (isNaN(transport) || transport < 0)) {
-      errors.transport_cost = "Transport cost cannot be negative";
-    }
-    const advance = Number(header.advance_paid);
-    if (header.advance_paid && (isNaN(advance) || advance < 0)) {
-      errors.advance_paid = "Advance paid cannot be negative";
-    }
-    const discount = Number(header.discount_amount);
-    if (header.discount_amount && (isNaN(discount) || discount < 0)) {
-      errors.discount_amount = "Discount cannot be negative";
-    }
-    const discPct = Number(header.discount_percentage);
-    if (header.discount_percentage && (isNaN(discPct) || discPct < 0 || discPct > 100)) {
-      errors.discount_percentage = "Discount percentage must be between 0% and 100%";
-    }
-
-    // Check measured items for negative numbers or invalid values
-    for (let i = 0; i < measured.length; i++) {
-      const m = measured[i];
-      if (m.code || m.description || m.width || m.height || m.rate) {
-        const w = Number(m.width);
-        const h = Number(m.height);
-        const r = Number(m.rate);
-        const u = Number(m.units);
-        if (m.width && (isNaN(w) || w < 0)) {
-          errors.measured = `Row ${i + 1}: Width cannot be negative`;
-          break;
-        }
-        if (m.height && (isNaN(h) || h < 0)) {
-          errors.measured = `Row ${i + 1}: Height cannot be negative`;
-          break;
-        }
-        if (m.rate && (isNaN(r) || r < 0)) {
-          errors.measured = `Row ${i + 1}: Rate cannot be negative`;
-          break;
-        }
-        if (m.units && (isNaN(u) || u < 0)) {
-          errors.measured = `Row ${i + 1}: Units cannot be negative`;
-          break;
+      for (let i = 0; i < measured.length; i++) {
+        const m = measured[i];
+        if (m.code || m.description || m.width || m.height || m.rate) {
+          if (m.description.trim().length > 4000) {
+            errors[`measured_items.${i}.description`] = "Must be 4000 characters or fewer";
+            errors.measured = `Row ${i + 1}: Description must be 4000 characters or fewer`;
+            break;
+          }
+          const w = Number(m.width);
+          const h = Number(m.height);
+          const r = Number(m.rate);
+          const u = Number(m.units);
+          if (m.width && (isNaN(w) || w < 0)) {
+            errors[`measured_items.${i}.width`] = "Width cannot be negative";
+            errors.measured = `Row ${i + 1}: Width cannot be negative`;
+            break;
+          }
+          if (m.height && (isNaN(h) || h < 0)) {
+            errors[`measured_items.${i}.height`] = "Height cannot be negative";
+            errors.measured = `Row ${i + 1}: Height cannot be negative`;
+            break;
+          }
+          if (m.rate && (isNaN(r) || r < 0)) {
+            errors[`measured_items.${i}.rate`] = "Rate cannot be negative";
+            errors.measured = `Row ${i + 1}: Rate cannot be negative`;
+            break;
+          }
+          if (m.units && (isNaN(u) || u < 0)) {
+            errors[`measured_items.${i}.units`] = "Units cannot be negative";
+            errors.measured = `Row ${i + 1}: Units cannot be negative`;
+            break;
+          }
         }
       }
-    }
 
-    // Check unmeasured items for negative numbers or invalid values
-    for (let i = 0; i < unmeasured.length; i++) {
-      const u = unmeasured[i];
-      if (u.description || u.rate) {
-        const r = Number(u.rate);
-        const un = Number(u.units);
-        if (u.rate && (isNaN(r) || r < 0)) {
-          errors.unmeasured = `Other item ${i + 1}: Rate cannot be negative`;
-          break;
-        }
-        if (u.units && (isNaN(un) || un < 0)) {
-          errors.unmeasured = `Other item ${i + 1}: Qty cannot be negative`;
-          break;
+      for (let i = 0; i < unmeasured.length; i++) {
+        const u = unmeasured[i];
+        if (u.description || u.rate) {
+          if (u.description.trim().length > 4000) {
+            errors[`unmeasured_items.${i}.description`] = "Must be 4000 characters or fewer";
+            errors.unmeasured = `Other item ${i + 1}: Description must be 4000 characters or fewer`;
+            break;
+          }
+          const r = Number(u.rate);
+          const un = Number(u.units);
+          if (u.rate && (isNaN(r) || r < 0)) {
+            errors[`unmeasured_items.${i}.rate`] = "Rate cannot be negative";
+            errors.unmeasured = `Other item ${i + 1}: Rate cannot be negative`;
+            break;
+          }
+          if (u.units && (isNaN(un) || un < 0)) {
+            errors[`unmeasured_items.${i}.units`] = "Qty cannot be negative";
+            errors.unmeasured = `Other item ${i + 1}: Qty cannot be negative`;
+            break;
+          }
         }
       }
-    }
 
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      const firstError = Object.values(errors)[0];
-      toast(firstError, "err");
-      return;
-    }
+      return errors;
+    },
+    [header, measured, unmeasured],
+  );
 
-    saveInFlight.current = true;
-    const revision = editRevision.current;
-    setSaveError(null);
-    setSaving(true);
-    try {
-      const payload = {
-        ...header,
-        // Empty rows are dropped rather than rejected. A user who tabs past a
-        // blank line should not get a validation error for a row they never
-        // intended to fill in.
-        measured_items: measured
-          .filter((m) => m.code || m.description || m.width || m.height || m.rate)
-          .map((m) => ({
-            code: m.code,
-            description: m.description,
-            glass: m.glass,
-            width: m.width,
-            height: m.height,
-            units: m.units,
-            rate: m.rate,
-          })),
-        unmeasured_items: unmeasured
-          .filter((u) => u.description || u.rate)
-          .map((u) => ({ description: u.description, units: u.units, rate: u.rate })),
-      };
+  const buildPayload = useCallback(
+    (statusOverride?: string) => ({
+      ...header,
+      ...(statusOverride ? { status: statusOverride } : {}),
+      // Empty rows are dropped rather than rejected. A user who tabs past a
+      // blank line should not get a validation error for a row they never
+      // intended to fill in.
+      measured_items: measured
+        .filter((m) => m.code || m.description || m.width || m.height || m.rate)
+        .map((m) => ({
+          code: m.code,
+          description: m.description,
+          glass: m.glass,
+          width: m.width,
+          height: m.height,
+          units: m.units,
+          rate: m.rate,
+          ...(m.bom ? { bom: m.bom } : {}),
+        })),
+      unmeasured_items: unmeasured
+        .filter((u) => u.description || u.rate)
+        .map((u) => ({ description: u.description, units: u.units, rate: u.rate })),
+    }),
+    [header, measured, unmeasured],
+  );
 
-      const isNew = !savedId;
-      const res = await fetch(
-        isNew ? "/api/console/quotations" : `/api/console/quotations/${savedId}`,
-        {
-          method: isNew ? "POST" : "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = await res.json();
-
-      if (!res.ok) {
-        if (data?.fields) setFieldErrors(data.fields);
-        setSaveError("Your changes are still on this screen. Check the details and choose Retry Save.");
-        toast(data?.error || "Save failed", "err");
+  const persistToServer = useCallback(
+    async (mode: "manual" | "auto") => {
+      if (saveInFlight.current) return;
+      const errors = validateForm(false);
+      if (Object.keys(errors).length > 0) {
+        setFieldErrors(errors);
+        const firstError = Object.values(errors)[0];
+        if (mode === "manual") {
+          toast(firstError, "err");
+        } else {
+          setSaveError(`Auto-save paused: ${firstError}. Your changes are still on this screen.`);
+        }
         return;
       }
 
-      const hasNewerEdits = editRevision.current !== revision;
-      setDirty(hasNewerEdits);
-      setLastAutoSavedAt(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
-      toast(hasNewerEdits ? "Earlier changes saved. Saving your latest edits next." : "Saved", "ok");
+      if (mode === "manual") setFieldErrors({});
+      saveInFlight.current = true;
+      const revision = editRevision.current;
+      setSaveError(null);
+      setSaving(true);
+      try {
+        const isNew = !savedId;
+        const sendRequest = async (statusOverride?: string) => {
+          const res = await fetch(
+            isNew ? "/api/console/quotations" : `/api/console/quotations/${savedId}`,
+            {
+              method: isNew ? "POST" : "PATCH",
+              headers: { "Content-Type": "application/json" },
+              credentials: "same-origin",
+              body: JSON.stringify(buildPayload(statusOverride)),
+            },
+          );
+          const data = await res.json().catch(() => null);
+          return { res, data };
+        };
 
-      if (isNew && data.id) {
-        setSavedId(data.id);
-        // `replace`, not `push`: the user should not be able to press Back into
-        // a "new quotation" URL that would create a SECOND copy on next save.
-        // Do not unmount a new draft while newer local edits are still unsaved.
-        if (!hasNewerEdits) router.replace(`/${slug}/console/quotations/${data.id}`);
+        let { res, data } = await sendRequest();
+
+        // Self-heal if DB status moved forward externally (e.g. mobile app/share)
+        // while the user didn't touch the status field in this tab.
+        if (
+          !res.ok &&
+          res.status === 409 &&
+          data?.current_status &&
+          header.status === serverStatusRef.current
+        ) {
+          serverStatusRef.current = data.current_status;
+          setServerStatus(data.current_status);
+          setHeader((h) => ({ ...h, status: data.current_status }));
+          ({ res, data } = await sendRequest(data.current_status));
+        }
+
+        if (!res.ok) {
+          if (data?.current_status) {
+            serverStatusRef.current = data.current_status;
+            setServerStatus(data.current_status);
+          }
+          if (data?.fields) setFieldErrors(data.fields);
+          const firstFieldErr = data?.fields ? Object.values(data.fields)[0] : null;
+          const detail = String(firstFieldErr || data?.error || "");
+          if (mode === "manual") {
+            setSaveError(
+              detail
+                ? `${detail} Your changes are still on this screen. Check the details and choose Retry Save.`
+                : "Your changes are still on this screen. Check the details and choose Retry Save.",
+            );
+            toast(detail || "Save failed", "err");
+          } else {
+            setSaveError(
+              detail
+                ? `Auto-save paused: ${detail} Your changes are still on this screen. Choose Retry Save.`
+                : "Auto-save paused. Your changes are still on this screen. Choose Retry Save.",
+            );
+          }
+          return;
+        }
+
+        setFieldErrors({});
+        serverStatusRef.current = header.status;
+        setServerStatus(header.status);
+
+        const hasNewerEdits = editRevision.current !== revision;
+        setDirty(hasNewerEdits);
+        setLastAutoSavedAt(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
+        setRecoverableDraft(null);
+        try {
+          window.localStorage.removeItem(draftStorageKey);
+          window.localStorage.removeItem(`vc:draft:${clientId}:new`);
+        } catch {}
+
+        if (mode === "manual") {
+          toast(hasNewerEdits ? "Earlier changes saved. Saving your latest edits next." : "Saved", "ok");
+        }
+
+        if (isNew && data?.id) {
+          setSavedId(data.id);
+          if (data.quote_no && !header.quote_no.trim()) {
+            setHeader((h) => (h.quote_no ? h : { ...h, quote_no: data.quote_no }));
+          }
+          // Update URL without unmounting the active editor so typing never loses focus.
+          if (!hasNewerEdits) {
+            try {
+              window.history.replaceState(null, "", `/${slug}/console/quotations/${data.id}`);
+            } catch {}
+          }
+        }
+      } catch {
+        if (mode === "manual") {
+          setSaveError("Could not confirm the save. Keep this page open and choose Retry Save when connected.");
+          toast("Could not confirm the save. Your changes are still on this screen.", "err");
+        } else {
+          setSaveError("Auto-save paused. Keep this page open and choose Retry Save when connected.");
+        }
+      } finally {
+        saveInFlight.current = false;
+        setSaving(false);
       }
-    } catch (e: any) {
-      setSaveError("Could not confirm the save. Keep this page open and choose Retry Save when connected.");
-      toast("Could not confirm the save. Your changes are still on this screen.", "err");
-    } finally {
-      saveInFlight.current = false;
-      setSaving(false);
-    }
-  }, [saving, header, measured, unmeasured, savedId, router, slug, toast]);
+    },
+    [validateForm, savedId, buildPayload, header.status, header.quote_no, draftStorageKey, clientId, slug, toast],
+  );
+
+  // ---- Save ---------------------------------------------------------------
+  const save = useCallback(async () => {
+    await persistToServer("manual");
+  }, [persistToServer]);
 
   const [lastAutoSavedAt, setLastAutoSavedAt] = useState<string | null>(null);
 
-  // ---- Auto-save (draft only, debounced) ----------------------------------
-  // 2s after last edit, if dirty + already saved once (has savedId), silently
-  // PATCH. No toast — status bar shows state. Never for brand-new unsaved.
+  // ---- Zero-loss Auto-save (new AND existing drafts, debounced 1.5s) ------
   useEffect(() => {
-    if (!dirty || !savedId || saving || saveError) return;
-    // Don't auto-save invalid header — would spam validation errors.
+    if (!dirty || saving || saveError) return;
+    // Wait until customer name is entered before creating a DB row; localStorage already protects edits.
     if (!header.customer_name.trim()) return;
-    const t = setTimeout(async () => {
-      // Re-check guard inside timeout (dirty may have been cleared manually).
-      if (saveInFlight.current) return;
-      saveInFlight.current = true;
-      const revision = editRevision.current;
-      try {
-        setSaving(true);
-        const payload = {
-          ...header,
-          measured_items: measured
-            .filter((m) => m.code || m.description || m.width || m.height || m.rate)
-            .map((m) => ({ code: m.code, description: m.description, glass: m.glass, width: m.width, height: m.height, units: m.units, rate: m.rate })),
-          unmeasured_items: unmeasured.filter((u) => u.description || u.rate).map((u) => ({ description: u.description, units: u.units, rate: u.rate })),
-        };
-        const res = await fetch(`/api/console/quotations/${savedId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) });
-        if (res.ok) {
-          setDirty(editRevision.current !== revision);
-          setLastAutoSavedAt(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }));
-        } else {
-          setSaveError("Auto-save paused. Your changes are still on this screen. Choose Retry Save.");
-        }
-      } catch {
-        setSaveError("Auto-save paused. Keep this page open and choose Retry Save when connected.");
-      }
-      finally { saveInFlight.current = false; setSaving(false); }
+    const t = setTimeout(() => {
+      void persistToServer("auto");
     }, 1500);
     return () => clearTimeout(t);
-  }, [dirty, savedId, saving, saveError, header, measured, unmeasured]);
+  }, [dirty, saving, saveError, header, measured, unmeasured, persistToServer]);
 
   const goBack = useCallback(() => {
     // Esc is Tally's Ctrl+Q (quit without saving) — but silently discarding a
     // half-typed 20-line quotation would be unforgivable, so it always asks.
     if (dirty && !window.confirm("Discard unsaved changes?")) return;
+    if (dirty) {
+      try { window.localStorage.removeItem(draftStorageKey); } catch {}
+    }
     router.push(`/${slug}/console/quotations`);
-  }, [dirty, router, slug]);
+  }, [dirty, draftStorageKey, router, slug]);
 
   // ---- PgUp / PgDn: walk the list without returning to it -----------------
   //
@@ -1141,6 +1297,36 @@ export default function QuotationEditor({
             </div>
           </div>
 
+          {recoverableDraft && (
+            <div role="status" style={{ padding: "10px 16px", background: "#eff6ff", color: "#1e3a8a", display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", borderBottom: "1px solid #bfdbfe" }}>
+              <span>
+                Unsaved local backup found{recoverableDraft.savedAt ? ` (${recoverableDraft.savedAt})` : ""}. Restore your previous work?
+              </span>
+              <button
+                type="button"
+                className="vc-btn vc-btn-sm vc-btn-primary"
+                onClick={() => {
+                  setHeader(recoverableDraft.header);
+                  setMeasured(recoverableDraft.measured);
+                  setUnmeasured(recoverableDraft.unmeasured);
+                  setRecoverableDraft(null);
+                  markDirty();
+                }}
+              >
+                Restore Draft
+              </button>
+              <button
+                type="button"
+                className="vc-btn vc-btn-sm"
+                onClick={() => {
+                  setRecoverableDraft(null);
+                  try { window.localStorage.removeItem(draftStorageKey); } catch {}
+                }}
+              >
+                Discard
+              </button>
+            </div>
+          )}
           {saveError && (
             <div role="alert" style={{ padding: "12px 16px", background: "#fff7ed", color: "#9a3412", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
               <span>{saveError}</span>
@@ -1182,11 +1368,14 @@ export default function QuotationEditor({
             <div className="vc-field">
               <label className="vc-label">Quote No</label>
               <input
-                className="vc-input"
+                className={"vc-input" + (fieldErrors.quote_no ? " vc-invalid" : "")}
                 value={header.quote_no}
                 onChange={(e) => setHeaderField("quote_no", e.target.value)}
                 placeholder="Auto / manual"
               />
+              {fieldErrors.quote_no && (
+                <span className="vc-err">{fieldErrors.quote_no}</span>
+              )}
             </div>
 
             <div className="vc-field">
@@ -1267,16 +1456,22 @@ export default function QuotationEditor({
             <div className="vc-field">
               <label className="vc-label">Status</label>
               <select
-                className="vc-select"
+                className={"vc-select" + (fieldErrors.status ? " vc-invalid" : "")}
                 value={header.status}
                 onChange={(e) => setHeaderField("status", e.target.value)}
               >
-                {QUOTATION_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
-                  </option>
-                ))}
+                {QUOTATION_STATUSES.map((s) => {
+                  const allowed = !savedId || isAllowedStatusChoice(serverStatus, s);
+                  return (
+                    <option key={s} value={s} disabled={!allowed}>
+                      {s.charAt(0).toUpperCase() + s.slice(1)}
+                    </option>
+                  );
+                })}
               </select>
+              {fieldErrors.status && (
+                <span className="vc-err">{fieldErrors.status}</span>
+              )}
             </div>
 
             <div className="vc-field">
@@ -1353,6 +1548,9 @@ export default function QuotationEditor({
               <Plus size={12} /> Add row <span className="vc-kbd">Alt I</span>
             </button>
           </div>
+          {fieldErrors.measured && (
+            <div className="vc-err" style={{ padding: "6px 14px" }}>{fieldErrors.measured}</div>
+          )}
           <div style={{ overflowX: "auto" }}>
             <table className="vc-item-grid">
               <thead>
@@ -1402,7 +1600,7 @@ export default function QuotationEditor({
                       </td>
                       <td>
                         <AutoExpandingTextarea
-                          className="vc-cell-input"
+                          className={"vc-cell-input" + (fieldErrors[`measured_items.${i}.description`] ? " vc-invalid" : "")}
                           data-c="description"
                           value={row.description}
                           autoExpand={autoExpandDescription}
@@ -1410,6 +1608,9 @@ export default function QuotationEditor({
                           onChange={(e) => updateMeasured(i, "description", e.target.value)}
                           onKeyDown={(e) => onGridKeyDown(e, i, "description")}
                         />
+                        {fieldErrors[`measured_items.${i}.description`] && (
+                          <div className="vc-err" style={{ fontSize: 10 }}>{fieldErrors[`measured_items.${i}.description`]}</div>
+                        )}
                       </td>
                       <td>
                         <input
@@ -1569,6 +1770,9 @@ export default function QuotationEditor({
               <Plus size={12} /> Add
             </button>
           </div>
+          {fieldErrors.unmeasured && (
+            <div className="vc-err" style={{ padding: "6px 14px" }}>{fieldErrors.unmeasured}</div>
+          )}
           {unmeasured.length === 0 ? (
             <div style={{ padding: 12, fontSize: 12, color: "#8a94a1" }}>
               Hardware, mesh, labour and anything not priced by area.
@@ -1591,10 +1795,13 @@ export default function QuotationEditor({
                     <td className="vc-row-num">{i + 1}</td>
                     <td>
                       <input
-                        className="vc-cell-input"
+                        className={"vc-cell-input" + (fieldErrors[`unmeasured_items.${i}.description`] ? " vc-invalid" : "")}
                         value={row.description}
                         onChange={(e) => updateUnmeasured(i, "description", e.target.value)}
                       />
+                      {fieldErrors[`unmeasured_items.${i}.description`] && (
+                        <div className="vc-err" style={{ fontSize: 10 }}>{fieldErrors[`unmeasured_items.${i}.description`]}</div>
+                      )}
                     </td>
                     <td>
                       <input

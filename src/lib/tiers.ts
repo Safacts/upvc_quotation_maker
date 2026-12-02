@@ -334,6 +334,11 @@ export async function requireTier(
     return { ok: false, error: denial(feature, null, need) };
   }
 
+  // Fast-path grandfathered tenants BEFORE any uncached Supabase lookup.
+  if (GRANDFATHERED.has(id)) {
+    return { ok: true, tier: "final" };
+  }
+
   // LAUNCH UNLOCK (Aadi, 21-08-2026): the first 25 clients get EVERY feature
   // until he explicitly asks to re-enable the paywall. One switch to flip
   // later — set LAUNCH_UNLOCK_CLIENTS back to 0.

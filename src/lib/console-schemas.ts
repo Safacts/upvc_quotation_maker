@@ -105,7 +105,7 @@ export const quotationStatusSchema = z
 export const measuredItemSchema = z.object({
   id: text(64).optional(),
   code: text(64),
-  description: text(500),
+  description: text(4000),
   glass: text(200),
   width: numberish(0).refine((n) => n >= 0, { message: "Width cannot be negative" }),
   height: numberish(0).refine((n) => n >= 0, { message: "Height cannot be negative" }),
@@ -123,7 +123,7 @@ export type MeasuredItemParsed = z.output<typeof measuredItemSchema>;
 /** An unmeasured (per-unit-priced) line: hardware, mesh, labour, etc. */
 export const unmeasuredItemSchema = z.object({
   id: text(64).optional(),
-  description: text(500),
+  description: text(4000),
   units: numberish(1).refine((n) => n >= 0, { message: "Units cannot be negative" }),
   rate: numberish(0).refine((n) => n >= 0, { message: "Rate cannot be negative" }),
 });

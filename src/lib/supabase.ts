@@ -29,13 +29,23 @@ export class SupabaseRequestError extends Error {
   readonly kind: SupabaseFailureKind;
   readonly status?: number;
   readonly retryable: boolean;
+  readonly pgCode?: string;
+  readonly pgMessage?: string;
 
-  constructor(kind: SupabaseFailureKind, message: string, status?: number) {
+  constructor(
+    kind: SupabaseFailureKind,
+    message: string,
+    status?: number,
+    pgCode?: string,
+    pgMessage?: string,
+  ) {
     super(message);
     this.name = "SupabaseRequestError";
     this.kind = kind;
     this.status = status;
     this.retryable = kind === "timeout" || kind === "server_unreachable" || (status !== undefined && status >= 500);
+    this.pgCode = pgCode;
+    this.pgMessage = pgMessage;
   }
 }
 
@@ -63,14 +73,44 @@ function buildUrl(path: string, qs: Record<string, QsValue>): string {
   return `${SUPABASE_URL}/rest/v1/${path}${parts.length ? "?" + parts.join("&") : ""}`;
 }
 
+function parsePostgrestError(text: string): { pgCode?: string; pgMessage?: string; userMessage?: string } {
+  if (!text.trim()) return {};
+  try {
+    const parsed = JSON.parse(text);
+    const pgCode = typeof parsed?.code === "string" ? parsed.code : undefined;
+    const pgMessage = typeof parsed?.message === "string" ? parsed.message : undefined;
+    if (pgMessage) {
+      const transition = pgMessage.match(/Invalid quotation state transition:\s*(\w+)\s*->\s*(\w+)/i);
+      if (transition) {
+        return {
+          pgCode,
+          pgMessage,
+          userMessage: `Cannot change quotation status from "${transition[1]}" to "${transition[2]}".`,
+        };
+      }
+      if (pgCode === "23505" || /quotations_quote_no_key/i.test(pgMessage)) {
+        return {
+          pgCode,
+          pgMessage,
+          userMessage: "This Quote No already exists. Please use a different Quote No.",
+        };
+      }
+    }
+    return { pgCode, pgMessage };
+  } catch {
+    return {};
+  }
+}
+
 async function parseResponse(res: Response): Promise<any> {
   const text = await res.text();
   if (!res.ok) {
     const kind: SupabaseFailureKind = res.status >= 500 ? "server_unreachable" : "http";
+    const { pgCode, pgMessage, userMessage } = kind === "http" ? parsePostgrestError(text) : {};
     const message = kind === "server_unreachable"
       ? "Sync service is temporarily unavailable. Please try again shortly."
-      : "Sync request was rejected by the server. Please try again.";
-    throw new SupabaseRequestError(kind, message, res.status);
+      : userMessage || "Sync request was rejected by the server. Please try again.";
+    throw new SupabaseRequestError(kind, message, res.status, pgCode, pgMessage);
   }
   if (!text.trim()) return [];
   try {
@@ -349,7 +389,8 @@ export function isServiceKeyConfigured(): boolean {
 const UNDEFINED_COLUMN = /column [\w.]+\.(\w+) does not exist/;
 
 function extractMissingColumn(err: any): string | null {
-  const m = err?.message?.match(UNDEFINED_COLUMN);
+  const raw = String(err?.pgMessage || err?.message || "");
+  const m = raw.match(UNDEFINED_COLUMN);
   return m ? m[1] : null;
 }
 
