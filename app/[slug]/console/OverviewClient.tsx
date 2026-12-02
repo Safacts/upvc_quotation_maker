@@ -68,15 +68,28 @@ export default function OverviewClient() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/console/stats", { credentials: "same-origin" });
-        const data = await res.json();
+        const [statsOutcome, winLossOutcome] = await Promise.allSettled([
+          fetch("/api/console/stats", { credentials: "same-origin" }).then(async (res) => ({
+            ok: res.ok,
+            data: await res.json(),
+          })),
+          fetch("/api/console/reports/win-loss", { credentials: "same-origin" }).then(async (r) =>
+            r.ok ? r.json() : null,
+          ),
+        ]);
         if (cancelled) return;
-        if (!res.ok) {
+        if (statsOutcome.status === "rejected") {
+          setError(String(statsOutcome.reason?.message ?? statsOutcome.reason));
+          return;
+        }
+        const { ok, data } = statsOutcome.value;
+        if (!ok) {
           setError(data?.error || "Failed to load");
         } else {
           setStats(data);
-          fetch("/api/console/reports/win-loss", { credentials: "same-origin" })
-            .then((r) => r.ok ? r.json() : null).then((p) => { if (!cancelled && p?.summary) setPipeline(p); }).catch(() => undefined);
+          if (winLossOutcome.status === "fulfilled" && winLossOutcome.value?.summary) {
+            setPipeline(winLossOutcome.value);
+          }
         }
       } catch (e: any) {
         if (!cancelled) setError(String(e?.message ?? e));

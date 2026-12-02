@@ -44,17 +44,25 @@ function AutoExpandingTextarea({
 }) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const lastHeightRef = useRef<string>("");
+
   const adjustHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
     if (autoExpand) {
       el.style.height = "auto";
-      const scrollH = el.scrollHeight;
-      el.style.height = `${Math.max(32, scrollH)}px`;
-      el.style.overflowY = "hidden";
+      const next = `${Math.max(32, el.scrollHeight)}px`;
+      if (lastHeightRef.current !== next) {
+        lastHeightRef.current = next;
+      }
+      el.style.height = next;
+      if (el.style.overflowY !== "hidden") el.style.overflowY = "hidden";
     } else {
-      el.style.height = "32px";
-      el.style.overflowY = "auto";
+      if (lastHeightRef.current !== "32px") {
+        lastHeightRef.current = "32px";
+        el.style.height = "32px";
+      }
+      if (el.style.overflowY !== "auto") el.style.overflowY = "auto";
     }
   }, [autoExpand]);
 
@@ -74,10 +82,7 @@ function AutoExpandingTextarea({
           : { resize: "vertical", minHeight: "32px" }
       }
       onFocus={onFocus}
-      onChange={(e) => {
-        onChange?.(e);
-        adjustHeight();
-      }}
+      onChange={onChange}
       onKeyDown={onKeyDown}
       {...props}
     />

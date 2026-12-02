@@ -56,20 +56,21 @@ export async function GET(request: NextRequest) {
       else if (statuses.length > 1) filters.status = "in.(" + statuses.join(",") + ")";
     }
 
-    const totalCount = await supaCount("batches", {
-      client_id: "eq." + clientId,
-      ...filters,
-    });
-
     const offset = (page - 1) * page_size;
-    const rows = await supaGetSafe("batches", {
-      client_id: "eq." + clientId,
-      ...filters,
-      select: LIST_SELECT,
-      order: `${sort}.${dir},id.desc`,
-      limit: page_size,
-      offset,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("batches", {
+        client_id: "eq." + clientId,
+        ...filters,
+      }),
+      supaGetSafe("batches", {
+        client_id: "eq." + clientId,
+        ...filters,
+        select: LIST_SELECT,
+        order: `${sort}.${dir},id.desc`,
+        limit: page_size,
+        offset,
+      }),
+    ]);
 
     return consoleJson({
       rows: Array.isArray(rows) ? rows : [],
@@ -152,23 +153,24 @@ export async function POST(request: NextRequest) {
 
       if (Array.isArray(unbatched) && unbatched.length > 0) {
         const { supaPatch } = await import("@/lib/supabase");
-        for (const po of unbatched) {
-          await supaPatch(
-            "production_orders",
-            { id: "eq." + po.id, client_id: "eq." + clientId },
-            { batch_id: batch.id },
-          );
-        }
-
-        const { supaPatch: patchBatch } = await import("@/lib/supabase");
-        await patchBatch(
-          "batches",
-          { id: "eq." + batch.id, client_id: "eq." + clientId },
-          {
-            total_orders: unbatched.length,
-            status: "in_progress",
-          },
-        );
+        const poIds = unbatched.map((po: any) => po.id).filter(Boolean);
+        await Promise.all([
+          poIds.length > 0
+            ? supaPatch(
+                "production_orders",
+                { id: "in.(" + poIds.join(",") + ")", client_id: "eq." + clientId },
+                { batch_id: batch.id },
+              )
+            : Promise.resolve(),
+          supaPatch(
+            "batches",
+            { id: "eq." + batch.id, client_id: "eq." + clientId },
+            {
+              total_orders: unbatched.length,
+              status: "in_progress",
+            },
+          ),
+        ]);
 
         return consoleJson({
           batch: {

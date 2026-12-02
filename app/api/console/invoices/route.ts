@@ -24,17 +24,18 @@ export async function GET(request: NextRequest) {
       Math.max(1, Math.floor(Number(url.searchParams.get("page_size")) || 50)),
     );
 
-    const totalCount = await supaCount("gst_invoices", {
-      client_id: "eq." + gate.clientId,
-    });
-
-    const rows = await supaGet("gst_invoices", {
-      client_id: "eq." + gate.clientId,
-      select: "id,invoice_number,invoice_date,buyer_name,buyer_gstin,taxable_value,cgst_amount,sgst_amount,igst_amount,grand_total,status,created_at,source_quotation_id",
-      order: "invoice_date.desc,created_at.desc",
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("gst_invoices", {
+        client_id: "eq." + gate.clientId,
+      }),
+      supaGet("gst_invoices", {
+        client_id: "eq." + gate.clientId,
+        select: "id,invoice_number,invoice_date,buyer_name,buyer_gstin,taxable_value,cgst_amount,sgst_amount,igst_amount,grand_total,status,created_at,source_quotation_id",
+        order: "invoice_date.desc,created_at.desc",
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+    ]);
 
     return consoleJson({
       rows: Array.isArray(rows) ? rows : [],
