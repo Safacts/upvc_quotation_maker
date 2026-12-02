@@ -357,6 +357,30 @@ describe("POST /api/console/quotations — create", () => {
     );
     expect(res.status).toBe(400);
   });
+
+  it("accepts long multi-line glazing descriptions (850+ chars) and saves header-only quotes", async () => {
+    currentSession = customerA;
+    const longDesc = "STRUCTURAL GLAZING WORK\n" + "A".repeat(900);
+    const { POST } = await import("@/../app/api/console/quotations/route");
+    const res1 = await POST(
+      await nextReq(
+        "http://x/api/console/quotations",
+        jsonInit({
+          customer_name: "Builder Co",
+          measured_items: [{ width: 0, height: 0, units: 1, rate: 0, description: longDesc }],
+        }),
+      ),
+    );
+    expect(res1.status).toBe(201);
+
+    const res2 = await POST(
+      await nextReq(
+        "http://x/api/console/quotations",
+        jsonInit({ customer_name: "Header Only Customer" }),
+      ),
+    );
+    expect(res2.status).toBe(201);
+  });
 });
 
 // ===========================================================================
@@ -497,6 +521,24 @@ describe("/api/console/quotations/[id] — ownership on a path-supplied id", () 
       id: "eq.new-quote-id",
       client_id: "eq." + TENANT_A,
     });
+  });
+
+  it("rejects backward status transition sent -> draft with 409 and current_status", async () => {
+    currentSession = customerA;
+    fixtures.quotations = [{ id: "q1", client_id: TENANT_A, status: "sent" }];
+    const { PATCH } = await import("@/../app/api/console/quotations/[id]/route");
+    const res = await PATCH(
+      await nextReq(
+        "http://x/api/console/quotations/q1",
+        jsonInit({ customer_name: "Ravi", status: "draft", measured_items: [] }, "PATCH"),
+      ),
+      params("q1"),
+    );
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.current_status).toBe("sent");
+    expect(calls.some((c) => c.op === "delete")).toBe(false);
+    expect(calls.some((c) => c.op === "patch")).toBe(false);
   });
 });
 
