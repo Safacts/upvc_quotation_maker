@@ -100,4 +100,60 @@ describe("quotation save and delivery feedback", () => {
     expect(button.disabled).toBe(false);
     expect(mocks.toast).toHaveBeenCalledWith("Quotation emailed to buyer@example.com", "ok");
   });
+
+  it("autosaves brand-new quotations via POST without manual Save", async () => {
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: "new-quote-99", quote_no: "KPR-1" }),
+    } as Response);
+    mount(null);
+    edit("New Autosave Customer");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/console/quotations");
+    expect(vi.mocked(fetch).mock.calls[0][1]?.method).toBe("POST");
+    expect(status().dirty).toBe(false);
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, "", "/kprupvc/console/quotations/new-quote-99");
+    expect(mocks.replace).not.toHaveBeenCalled();
+  });
+
+  it("self-heals stale status 409 conflict on autosave without losing edits", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: 'Cannot change quotation status from "sent" to "draft".',
+          current_status: "sent",
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, id: "quote-1" }),
+      } as Response);
+    mount();
+    edit("Updated After Mobile Send");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const retryBody = JSON.parse(vi.mocked(fetch).mock.calls[1][1]!.body as string);
+    expect(retryBody.status).toBe("sent");
+    expect(retryBody.customer_name).toBe("Updated After Mobile Send");
+    expect(status().dirty).toBe(false);
+  });
+
+  it("displays per-row server validation errors visibly", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: "Validation failed",
+        fields: { "measured_items.0.description": "Must be 4000 characters or fewer" },
+      }),
+    } as Response);
+    mount();
+    act(() => { void mocks.actions.save(); });
+    await act(async () => {});
+    expect(screen.getAllByText(/Must be 4000 characters or fewer/).length).toBeGreaterThanOrEqual(1);
+  });
 });

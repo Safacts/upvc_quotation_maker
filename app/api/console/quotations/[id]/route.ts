@@ -31,15 +31,42 @@ export const dynamic = "force-dynamic";
  * forbidden row must be indistinguishable from outside.
  */
 
-/** Load the row's true owner. Returns null when the id does not exist at all. */
-async function loadOwner(id: string): Promise<{ id: string; client_id: string } | null> {
+/** Load the row's true owner and status. Returns null when the id does not exist at all. */
+async function loadOwner(id: string): Promise<{ id: string; client_id: string; status?: string | null } | null> {
   const rows = await supaGet("quotations", {
     id: "eq." + id,
-    select: "id,client_id",
+    select: "id,client_id,status",
     limit: 1,
   });
   if (!Array.isArray(rows) || rows.length === 0) return null;
   return rows[0];
+}
+
+function normalizeStatus(raw: unknown): string {
+  const s = (raw ?? "draft").toString().trim().toLowerCase();
+  if (s === "accepted" || s === "won") return "approved";
+  if (s === "lost") return "rejected";
+  return s || "draft";
+}
+
+function isAllowedStatusTransition(fromRaw: unknown, toRaw: string): boolean {
+  const from = normalizeStatus(fromRaw);
+  const to = normalizeStatus(toRaw);
+  if (from === to) return true;
+  if (["draft", "sent", "viewed"].includes(from)) {
+    return ["sent", "viewed", "approved", "rejected", "expired", "cancelled"].includes(to);
+  }
+  if (["rejected", "expired", "cancelled"].includes(from)) {
+    return ["sent", "viewed"].includes(to);
+  }
+  const linear: Record<string, string> = {
+    approved: "in_production",
+    in_production: "dispatched",
+    dispatched: "installed",
+    installed: "invoiced",
+    invoiced: "paid",
+  };
+  return linear[from] === to;
 }
 
 const DETAIL_SELECT =
@@ -152,6 +179,20 @@ export async function PATCH(
     }
     const data = parsed.data;
 
+    const currentStatus = normalizeStatus(owner.status);
+    if (owner.status && !isAllowedStatusTransition(currentStatus, data.status)) {
+      return consoleJson(
+        {
+          error: `Cannot change quotation status from "${currentStatus}" to "${data.status}".`,
+          current_status: currentStatus,
+          fields: {
+            status: `Status is already "${currentStatus}" and cannot revert to "${data.status}".`,
+          },
+        },
+        409,
+      );
+    }
+
     if (data.customer_id) {
       const cust = await supaGet("customers", {
         id: "eq." + data.customer_id,
@@ -183,8 +224,10 @@ export async function PATCH(
     // tenant's rows regardless of how `id` was obtained. A DELETE is the one
     // operation where "the check above already covered it" is not a good enough
     // answer.
+    let newMeasuredIds: string[] = [];
+    let newUnmeasuredIds: string[] = [];
     if (data.measured_items.length) {
-      await supaPost(
+      const insertedM = await supaPost(
         "measured_items",
         data.measured_items.map((m) => ({
           quotation_id: id,
@@ -199,9 +242,12 @@ export async function PATCH(
           bom_config: m.bom,
         })) as any,
       );
+      if (Array.isArray(insertedM)) {
+        newMeasuredIds = insertedM.map((r: any) => String(r?.id || "")).filter(Boolean);
+      }
     }
     if (data.unmeasured_items.length) {
-      await supaPost(
+      const insertedU = await supaPost(
         "unmeasured_items",
         data.unmeasured_items.map((u) => ({
           quotation_id: id,
@@ -211,9 +257,49 @@ export async function PATCH(
           rate: u.rate,
         })) as any,
       );
+      if (Array.isArray(insertedU)) {
+        newUnmeasuredIds = insertedU.map((r: any) => String(r?.id || "")).filter(Boolean);
+      }
     }
 
-    // New lines are known to exist before the destructive replacement step.
+    // Commit the header BEFORE deleting the old lines. If the header patch
+    // fails (e.g. duplicate quote_no or DB trigger), roll back the newly
+    // inserted replacements so the previous header and lines stay intact.
+    try {
+      await supaPatchSafe(
+        "quotations",
+        { id: "eq." + id, client_id: "eq." + clientId },
+        {
+          quote_no: data.quote_no,
+          date: data.date || new Date().toISOString().slice(0, 10),
+          customer_name: data.customer_name,
+          contact_no: data.contact_no,
+          email: data.email,
+          address: data.address,
+          reference: data.reference,
+          supplier_company: data.supplier_company,
+          status: data.status,
+          transport_cost: data.transport_cost,
+          advance_paid: data.advance_paid,
+          include_gst: data.include_gst,
+          gst_percentage: data.gst_percentage,
+          is_interstate: data.is_interstate ?? false,
+          customer_id: data.customer_id,
+        },
+      );
+    } catch (patchErr) {
+      await Promise.allSettled([
+        newMeasuredIds.length
+          ? supaDelete("measured_items", { id: "in.(" + newMeasuredIds.join(",") + ")", client_id: "eq." + clientId })
+          : Promise.resolve(),
+        newUnmeasuredIds.length
+          ? supaDelete("unmeasured_items", { id: "in.(" + newUnmeasuredIds.join(",") + ")", client_id: "eq." + clientId })
+          : Promise.resolve(),
+      ]);
+      throw patchErr;
+    }
+
+    // Header succeeded and new lines exist; now remove the superseded lines.
     if (oldMeasuredIds.length) {
       await supaDelete("measured_items", {
         id: "in.(" + oldMeasuredIds.join(",") + ")",
@@ -226,30 +312,6 @@ export async function PATCH(
         client_id: "eq." + clientId,
       });
     }
-
-    // Commit the header only after replacement lines are present. If a child
-    // insert fails, the old header and old lines remain untouched.
-    await supaPatchSafe(
-      "quotations",
-      { id: "eq." + id, client_id: "eq." + clientId },
-      {
-        quote_no: data.quote_no,
-        date: data.date || new Date().toISOString().slice(0, 10),
-        customer_name: data.customer_name,
-        contact_no: data.contact_no,
-        email: data.email,
-        address: data.address,
-        reference: data.reference,
-        supplier_company: data.supplier_company,
-        status: data.status,
-        transport_cost: data.transport_cost,
-        advance_paid: data.advance_paid,
-        include_gst: data.include_gst,
-        gst_percentage: data.gst_percentage,
-        is_interstate: data.is_interstate ?? false,
-        customer_id: data.customer_id,
-      },
-    );
 
     return consoleJson({
       ok: true,
@@ -265,7 +327,8 @@ export async function PATCH(
       ),
     });
   } catch (e: any) {
-    return consoleJson({ error: String(e?.message ?? e) }, 500);
+    const status = e?.status === 400 || e?.status === 409 ? e.status : 500;
+    return consoleJson({ error: String(e?.message ?? e) }, status);
   }
 }
 
