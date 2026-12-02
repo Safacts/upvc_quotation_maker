@@ -84,20 +84,21 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const totalCount = await supaCount("orders", {
-      client_id: "eq." + clientId,
-      ...filters,
-    });
-
     const offset = (page - 1) * page_size;
-    const rows = await supaGetSafe("orders", {
-      client_id: "eq." + clientId,
-      ...filters,
-      select: LIST_SELECT,
-      order: `${sort}.${dir},id.desc`,
-      limit: page_size,
-      offset,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("orders", {
+        client_id: "eq." + clientId,
+        ...filters,
+      }),
+      supaGetSafe("orders", {
+        client_id: "eq." + clientId,
+        ...filters,
+        select: LIST_SELECT,
+        order: `${sort}.${dir},id.desc`,
+        limit: page_size,
+        offset,
+      }),
+    ]);
 
     const orderIds = (Array.isArray(rows) ? rows : []).map((r: any) => r.id);
     let customerMap: Record<string, any> = {};
@@ -105,22 +106,23 @@ export async function GET(request: NextRequest) {
 
     if (orderIds.length) {
       const allCustomerIds = [...new Set((Array.isArray(rows) ? rows : []).map((r: any) => r.customer_id).filter(Boolean))];
-      if (allCustomerIds.length) {
-        const custs = await supaGet("customers", {
-          id: "in.(" + allCustomerIds.join(",") + ")",
+      const [custs, prods] = await Promise.all([
+        allCustomerIds.length
+          ? supaGet("customers", {
+              id: "in.(" + allCustomerIds.join(",") + ")",
+              client_id: "eq." + clientId,
+              select: "id,name,phone",
+            })
+          : Promise.resolve([]),
+        supaGet("production_orders", {
+          order_id: "in.(" + orderIds.join(",") + ")",
           client_id: "eq." + clientId,
-          select: "id,name,phone",
-        });
-        if (Array.isArray(custs)) {
-          customerMap = Object.fromEntries(custs.map((c: any) => [c.id, c]));
-        }
+          select: "order_id,stage,status",
+        }),
+      ]);
+      if (Array.isArray(custs)) {
+        customerMap = Object.fromEntries(custs.map((c: any) => [c.id, c]));
       }
-
-      const prods = await supaGet("production_orders", {
-        order_id: "in.(" + orderIds.join(",") + ")",
-        client_id: "eq." + clientId,
-        select: "order_id,stage,status",
-      });
       if (Array.isArray(prods)) {
         for (const p of prods) {
           if (!productionMap[p.order_id]) {

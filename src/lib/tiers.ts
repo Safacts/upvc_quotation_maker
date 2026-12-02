@@ -212,11 +212,32 @@ export const GRANDFATHERED: ReadonlySet<string> = new Set(["venkateshwara", "kpr
 const TIER_CACHE_MS = 30_000;
 
 const tierCache = new Map<string, { tier: Tier | null; at: number }>();
+let unlockedClientsCache: { ids: Set<string>; at: number } | null = null;
 
 /** Drop a tenant's cached tier — call right after an upgrade/downgrade write. */
 export function invalidateTierCache(clientId?: string): void {
   if (clientId) tierCache.delete(clientId);
   else tierCache.clear();
+  unlockedClientsCache = null;
+}
+
+async function getLaunchUnlockedClientIds(limit: number): Promise<Set<string>> {
+  if (unlockedClientsCache && Date.now() - unlockedClientsCache.at < TIER_CACHE_MS) {
+    return unlockedClientsCache.ids;
+  }
+  const rows = await supaGet("clients", {
+    select: "id",
+    order: "created_at.asc",
+    limit,
+  });
+  const ids = new Set<string>();
+  if (Array.isArray(rows)) {
+    for (const r of rows) {
+      if (typeof r?.id === "string" && r.id) ids.add(r.id);
+    }
+  }
+  unlockedClientsCache = { ids, at: Date.now() };
+  return ids;
 }
 
 /**
@@ -345,12 +366,8 @@ export async function requireTier(
   const LAUNCH_UNLOCK_CLIENTS = 25;
   if (LAUNCH_UNLOCK_CLIENTS > 0) {
     try {
-      const rows = await supaGet("clients", {
-        select: "id",
-        order: "created_at.asc",
-        limit: LAUNCH_UNLOCK_CLIENTS,
-      });
-      if (Array.isArray(rows) && rows.some((r: any) => r?.id === id)) {
+      const unlocked = await getLaunchUnlockedClientIds(LAUNCH_UNLOCK_CLIENTS);
+      if (unlocked.has(id)) {
         return { ok: true, tier: "final" };
       }
     } catch (e: any) {

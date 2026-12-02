@@ -116,18 +116,20 @@ export async function GET(request: NextRequest) {
     if (quotationId) filters.quotation_id = "eq." + quotationId;
     if (customerId) filters.customer_id = "eq." + customerId;
 
-    const totalCount = await supaCount("payments", {
-      client_id: "eq." + gate.clientId,
-      ...filters,
-    });
-    const rows = await supaGet("payments", {
-      client_id: "eq." + gate.clientId,
-      ...filters,
-      select: "id,quotation_id,customer_id,customer_name,amount,method,reference,note,paid_at,created_at",
-      order: "paid_at.desc,id.desc",
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("payments", {
+        client_id: "eq." + gate.clientId,
+        ...filters,
+      }),
+      supaGet("payments", {
+        client_id: "eq." + gate.clientId,
+        ...filters,
+        select: "id,quotation_id,customer_id,customer_name,amount,method,reference,note,paid_at,created_at",
+        order: "paid_at.desc,id.desc",
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+    ]);
 
     return consoleJson({
       rows: Array.isArray(rows) ? rows : [],

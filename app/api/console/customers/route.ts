@@ -47,20 +47,22 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const totalCount = await supaCount("customers", {
-      client_id: "eq." + gate.clientId,
-      ...filters,
-    });
-    const rows = await supaGet("customers", {
-      client_id: "eq." + gate.clientId,
-      ...filters,
-      select: "id,name,phone,email,company,address,gst_number,created_at,updated_at",
-      // `id` tiebreaker: `name` is not unique, so offset paging without it can
-      // repeat or skip a customer between pages.
-      order: "name.asc,id.asc",
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("customers", {
+        client_id: "eq." + gate.clientId,
+        ...filters,
+      }),
+      supaGet("customers", {
+        client_id: "eq." + gate.clientId,
+        ...filters,
+        select: "id,name,phone,email,company,address,gst_number,created_at,updated_at",
+        // `id` tiebreaker: `name` is not unique, so offset paging without it can
+        // repeat or skip a customer between pages.
+        order: "name.asc,id.asc",
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+    ]);
 
     return consoleJson({
       rows: Array.isArray(rows) ? rows : [],

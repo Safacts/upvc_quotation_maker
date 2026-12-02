@@ -239,7 +239,10 @@ export default function ConsoleShell({
   }, []);
   useEffect(() => { try { localStorage.setItem("vc_collapsed", collapsed ? "1" : "0"); } catch {} }, [collapsed]);
   useEffect(() => { try { localStorage.setItem("vc_hover", hoverEnabled ? "1" : "0"); } catch {} }, [hoverEnabled]);
-  const [status, setStatus] = useState<StatusInfo>({});
+  const [status, setStatusState] = useState<StatusInfo>({});
+  const setStatus = useCallback((next: StatusInfo) => {
+    setStatusState((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -282,9 +285,14 @@ export default function ConsoleShell({
     actions.current[name] = fn;
   }, []);
 
+  const toastTimerRef = useRef<number | null>(null);
   const toast = useCallback((text: string, type: "ok" | "err" | "info" = "info") => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     setToastMsg({ text, type });
-    window.setTimeout(() => setToastMsg(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMsg(null);
+    }, 3200);
   }, []);
 
   // ---- Inline calculator (Ctrl+/) -----------------------------------------
@@ -697,21 +705,35 @@ export default function ConsoleShell({
     return nav ? nav.label : "Overview";
   }, [activeKey]);
 
+  const ctxValue = useMemo<ConsoleCtx>(
+    () => ({
+      slug,
+      clientId,
+      companyName,
+      setStatus,
+      toast,
+      registerAction,
+      period,
+      setPeriod,
+      openPeriodSelector,
+      openQuickCreate,
+    }),
+    [
+      slug,
+      clientId,
+      companyName,
+      setStatus,
+      toast,
+      registerAction,
+      period,
+      setPeriod,
+      openPeriodSelector,
+      openQuickCreate,
+    ],
+  );
+
   return (
-    <Ctx.Provider
-      value={{
-        slug,
-        clientId,
-        companyName,
-        setStatus,
-        toast,
-        registerAction,
-        period,
-        setPeriod,
-        openPeriodSelector,
-        openQuickCreate,
-      }}
-    >
+    <Ctx.Provider value={ctxValue}>
       <div
         ref={rootRef}
         className={"vc-root" + (isCollapsed ? " vc-collapsed" : "")}
@@ -747,6 +769,8 @@ export default function ConsoleShell({
                   key={n.key || "overview"}
                   type="button"
                   className={"vc-nav-item" + (activeKey === n.key ? " vc-active" : "")}
+                  onMouseEnter={() => router.prefetch?.(href)}
+                  onFocus={() => router.prefetch?.(href)}
                   onClick={() => router.push(href)}
                   title={n.label}
                 >

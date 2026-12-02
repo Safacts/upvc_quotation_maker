@@ -110,12 +110,18 @@ export async function GET(request: NextRequest) {
       d.setDate(d.getDate() - i * 7);
       weekStarts.push(d);
     }
-    const weeks = weekStarts.map((d) => ({
-      label: d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-      iso: d.toISOString().slice(0, 10),
-      amount: 0,
-      count: 0,
-    }));
+    const weeks = weekStarts.map((d) => {
+      const end = new Date(d);
+      end.setDate(end.getDate() + 7);
+      return {
+        label: d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+        iso: d.toISOString().slice(0, 10),
+        startMs: d.getTime(),
+        endMs: end.getTime(),
+        amount: 0,
+        count: 0,
+      };
+    });
 
     const pending: Array<Record<string, unknown>> = [];
 
@@ -153,13 +159,12 @@ export async function GET(request: NextRequest) {
       if (d.getFullYear() === curY && d.getMonth() === curM) thisMonthNet += t.netTotal;
       else if (d.getFullYear() === prevY && d.getMonth() === prevM) lastMonthNet += t.netTotal;
 
+      const dMs = d.getTime();
       for (let i = 0; i < weeks.length; i++) {
-        const start = weekStarts[i];
-        const end = new Date(start);
-        end.setDate(end.getDate() + 7);
-        if (d >= start && d < end) {
-          weeks[i].amount += t.netTotal;
-          weeks[i].count += 1;
+        const w = weeks[i];
+        if (dMs >= w.startMs && dMs < w.endMs) {
+          w.amount += t.netTotal;
+          w.count += 1;
           break;
         }
       }
@@ -192,7 +197,7 @@ export async function GET(request: NextRequest) {
       lastMonthNet,
       monthChangePercent,
       avgQuoteValue: scannedCount > 0 ? totalNet / scannedCount : 0,
-      weeklyBars: weeks,
+      weeklyBars: weeks.map(({ label, iso, amount, count }) => ({ label, iso, amount, count })),
       pendingFollowUps: pending.slice(0, 8),
     });
   } catch (e: any) {

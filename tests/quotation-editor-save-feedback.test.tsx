@@ -74,16 +74,24 @@ describe("quotation save and delivery feedback", () => {
     expect(status().dirty).toBe(false);
   });
 
-  it("blocks PDF and email while dirty or a clean record save is in flight", () => {
+  it("blocks duplicate requests while a save is in flight, and auto-saves dirty edits before PDF download", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    const pending = deferred(); vi.mocked(fetch).mockReturnValue(pending.promise);
+    const pending = deferred();
+    vi.mocked(fetch)
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, id: "quote-1" }) } as Response)
+      .mockResolvedValueOnce({ ok: true, blob: async () => new Blob(["pdf"]) } as Response);
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:mock", revokeObjectURL: vi.fn() });
     mount();
     act(() => { void mocks.actions.save(); mocks.actions.export(); });
     fireEvent.click(screen.getByTitle("Email the saved quotation as a PDF"));
     expect(fetch).toHaveBeenCalledTimes(1); expect(open).not.toHaveBeenCalled();
+    await act(async () => { pending.resolve(ok); });
     edit("Dirty");
-    act(() => { mocks.actions.export(); });
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringContaining("latest changes"), "info");
+    await act(async () => { await mocks.actions.export(); });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(fetch).mock.calls[1][0]).toBe("/api/console/quotations/quote-1");
+    expect(vi.mocked(fetch).mock.calls[2][0]).toContain("/api/console/quotations/quote-1/pdf");
   });
 
   it("shows sending progress and prevents duplicate emails until completion", async () => {
@@ -172,5 +180,21 @@ describe("quotation save and delivery feedback", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/console/quotations");
     expect((screen.getByPlaceholderText("Auto on save / manual") as HTMLInputElement).value).toBe("KPRUPVC-02122026-0466");
+  });
+
+  it("autosaves item/description edits even when Customer name is left blank", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: "new-quote-no-cust", quote_no: "KPRUPVC-02122026-0467" }),
+    } as Response);
+    render(<QuotationEditor quotationId={null} companyName="Test Shop" initial={{
+      header: blankHeader(),
+      measured: [], unmeasured: [],
+    }} />);
+    const descBox = document.querySelector('textarea[data-c="description"]') as HTMLTextAreaElement;
+    fireEvent.change(descBox, { target: { value: "Extra glazing matter ".repeat(100) } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/console/quotations");
   });
 });

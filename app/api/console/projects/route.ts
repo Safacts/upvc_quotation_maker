@@ -103,20 +103,21 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const totalCount = await supaCount("projects", {
-      client_id: "eq." + clientId,
-      ...filters,
-    });
-
     const offset = (page - 1) * page_size;
-    const rows = await supaGet("projects", {
-      client_id: "eq." + clientId,
-      ...filters,
-      select: PROJECT_SELECT,
-      order: "created_at.desc,id.desc",
-      limit: page_size,
-      offset,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("projects", {
+        client_id: "eq." + clientId,
+        ...filters,
+      }),
+      supaGet("projects", {
+        client_id: "eq." + clientId,
+        ...filters,
+        select: PROJECT_SELECT,
+        order: "created_at.desc,id.desc",
+        limit: page_size,
+        offset,
+      }),
+    ]);
 
     const projectRows = Array.isArray(rows) ? rows : [];
     const leadIds = [...new Set(projectRows.map((r: any) => r.lead_id).filter(Boolean))];
@@ -125,31 +126,34 @@ export async function GET(request: NextRequest) {
     let leadMap: Record<string, any> = {};
     let orderMap: Record<string, any> = {};
 
-    if (leadIds.length) {
-      try {
-        const leads = await supaGet("leads", {
-          id: "in.(" + leadIds.join(",") + ")",
-          client_id: "eq." + clientId,
-          select: "id,name,company,phone",
-        });
-        if (Array.isArray(leads)) {
-          leadMap = Object.fromEntries(leads.map((l: any) => [l.id, l]));
-        }
-      } catch {}
-    }
-
-    if (orderIds.length) {
-      try {
-        const orders = await supaGet("orders", {
-          id: "in.(" + orderIds.join(",") + ")",
-          client_id: "eq." + clientId,
-          select: "id,order_number,status,total_amount",
-        });
-        if (Array.isArray(orders)) {
-          orderMap = Object.fromEntries(orders.map((o: any) => [o.id, o]));
-        }
-      } catch {}
-    }
+    await Promise.all([
+      leadIds.length
+        ? supaGet("leads", {
+            id: "in.(" + leadIds.join(",") + ")",
+            client_id: "eq." + clientId,
+            select: "id,name,company,phone",
+          })
+            .then((leads) => {
+              if (Array.isArray(leads)) {
+                leadMap = Object.fromEntries(leads.map((l: any) => [l.id, l]));
+              }
+            })
+            .catch(() => {})
+        : Promise.resolve(),
+      orderIds.length
+        ? supaGet("orders", {
+            id: "in.(" + orderIds.join(",") + ")",
+            client_id: "eq." + clientId,
+            select: "id,order_number,status,total_amount",
+          })
+            .then((orders) => {
+              if (Array.isArray(orders)) {
+                orderMap = Object.fromEntries(orders.map((o: any) => [o.id, o]));
+              }
+            })
+            .catch(() => {})
+        : Promise.resolve(),
+    ]);
 
     const list = projectRows.map((r: any) => ({
       ...r,

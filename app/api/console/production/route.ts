@@ -81,20 +81,21 @@ export async function GET(request: NextRequest) {
     if (order_id) filters.order_id = "eq." + order_id;
     if (batch_id) filters.batch_id = "eq." + batch_id;
 
-    const totalCount = await supaCount("production_orders", {
-      client_id: "eq." + clientId,
-      ...filters,
-    });
-
     const offset = (page - 1) * page_size;
-    const rows = await supaGetSafe("production_orders", {
-      client_id: "eq." + clientId,
-      ...filters,
-      select: LIST_SELECT,
-      order: `${sort}.${dir},id.desc`,
-      limit: page_size,
-      offset,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("production_orders", {
+        client_id: "eq." + clientId,
+        ...filters,
+      }),
+      supaGetSafe("production_orders", {
+        client_id: "eq." + clientId,
+        ...filters,
+        select: LIST_SELECT,
+        order: `${sort}.${dir},id.desc`,
+        limit: page_size,
+        offset,
+      }),
+    ]);
 
     const orderIds = [...new Set((Array.isArray(rows) ? rows : []).map((r: any) => r.order_id).filter(Boolean))];
     let orderMap: Record<string, any> = {};
