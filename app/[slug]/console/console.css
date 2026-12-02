@@ -2657,3 +2657,689 @@ textarea.vc-cell-input {
 .vc-upgrade-back:hover {
   background: #16304f;
 }
+
+/* --------------------------------------------------------------------------
+   PDF customizer
+   -------------------------------------------------------------------------- */
+
+.vc-pdf-page {
+  min-height: 100%;
+}
+
+.vc-pdf-header-card {
+  margin-bottom: 10px;
+}
+
+.vc-pdf-header-note {
+  padding: 7px 11px;
+  border-top: 1px solid var(--vc-border);
+  color: var(--vc-text-dim);
+  font-size: 11.5px;
+  line-height: 1.45;
+  background: var(--vc-surface);
+}
+
+.vc-pdf-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.vc-pdf-controls-card,
+.vc-pdf-preview-card {
+  min-width: 0;
+}
+
+.vc-pdf-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 11px;
+}
+
+.vc-pdf-quotation-field {
+  gap: 4px;
+}
+
+.vc-pdf-quotation-field .vc-muted,
+.vc-pdf-help {
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.vc-pdf-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--vc-border);
+}
+
+.vc-pdf-fieldset legend {
+  padding: 0 6px 0 0;
+  color: var(--vc-text-dim);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.vc-pdf-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 8px;
+  margin-top: 7px;
+}
+
+.vc-pdf-weight-row {
+  display: grid;
+  grid-template-columns: 76px minmax(50px, 1fr) 52px 34px;
+  gap: 6px;
+  align-items: center;
+  margin-top: 7px;
+}
+
+.vc-pdf-weight-row input[type="range"] {
+  width: 100%;
+  accent-color: var(--vc-accent);
+}
+
+.vc-pdf-number {
+  height: 24px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-family: var(--vc-mono);
+}
+
+.vc-pdf-percent {
+  color: var(--vc-text-faint);
+  font-size: 10px;
+  font-family: var(--vc-mono);
+  text-align: right;
+}
+
+.vc-pdf-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+  margin-top: 7px;
+}
+
+.vc-pdf-check-grid label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--vc-text-dim);
+  font-size: 11px;
+}
+
+.vc-pdf-check-grid input {
+  accent-color: var(--vc-accent);
+}
+
+.vc-pdf-color-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.vc-pdf-color-grid input[type="color"] {
+  width: 100%;
+  height: 25px;
+  padding: 2px;
+  border: 1px solid var(--vc-border);
+  border-radius: 3px;
+  background: var(--vc-surface);
+  cursor: pointer;
+}
+
+.vc-pdf-preview-card {
+  position: sticky;
+  top: 10px;
+}
+
+.vc-pdf-preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--vc-border);
+  background: var(--vc-surface);
+}
+
+.vc-pdf-preview-tabs {
+  display: flex;
+  gap: 5px;
+}
+
+.vc-pdf-preview {
+  max-height: calc(100vh - var(--vc-topbar) - var(--vc-statusbar) - 125px);
+  min-height: 420px;
+  padding: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--vc-bg);
+}
+
+.vc-pdf-sheet {
+  position: relative;
+  overflow: hidden;
+  max-width: 920px;
+  min-width: 600px;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--vc-border);
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(20, 24, 31, 0.08);
+}
+
+.vc-pdf-sheet-content {
+  position: relative;
+  z-index: 1;
+  padding: var(--vc-pdf-margin, 25px);
+}
+
+.vc-pdf-watermark {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  width: 78%;
+  max-width: 680px;
+  max-height: 70%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  opacity: 0.065;
+  pointer-events: none;
+}
+
+.vc-pdf-logo-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 8px;
+}
+
+.vc-pdf-logo-row img {
+  display: block;
+  max-width: 60%;
+  object-fit: contain;
+}
+
+.vc-pdf-no-logo {
+  color: var(--vc-text-faint);
+  font-size: 10px;
+  font-style: italic;
+}
+
+.vc-pdf-sheet-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 13px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.vc-pdf-sheet-band small {
+  font-family: var(--vc-mono);
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.82;
+}
+
+.vc-pdf-sheet-band > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vc-pdf-sheet-band > div strong {
+  font-size: 15px;
+}
+
+.vc-pdf-sheet-band > div span {
+  font-size: 9px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.vc-pdf-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0 4px;
+  color: var(--vc-text);
+  font-size: 10px;
+}
+
+.vc-pdf-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 12px 0;
+}
+
+.vc-pdf-detail-grid.vc-pdf-resizable-grid {
+  position: relative;
+  display: flex;
+}
+
+.vc-pdf-detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--vc-border);
+  border-right-width: 0;
+  color: var(--vc-text-dim);
+  font-size: 10px;
+}
+
+.vc-pdf-detail-grid > div:last-child {
+  border-right-width: 1px;
+}
+
+.vc-pdf-resizable-grid > div:last-of-type {
+  border-right-width: 1px;
+}
+
+.vc-pdf-detail-grid strong {
+  color: var(--vc-text-dim);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vc-pdf-detail-grid span,
+.vc-pdf-supplier-line span {
+  overflow-wrap: anywhere;
+}
+
+.vc-pdf-supplier-line {
+  display: flex;
+  gap: 8px;
+  margin: -7px 0 12px;
+  padding: 6px 7px;
+  border: 1px solid;
+  color: var(--vc-text-dim);
+  font-size: 10px;
+}
+
+.vc-pdf-supplier-line strong {
+  color: var(--vc-text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vc-pdf-section-band {
+  margin-bottom: 2px;
+  padding: 6px 8px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.vc-pdf-live-section + .vc-pdf-live-section {
+  margin-top: 12px;
+}
+
+.vc-pdf-section-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vc-pdf-section-band small {
+  font-size: 9px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.vc-pdf-table-stage {
+  position: relative;
+  border: 1px solid var(--vc-border);
+  background: #fff;
+}
+
+.vc-pdf-table-header,
+.vc-pdf-table-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+}
+
+.vc-pdf-table-header {
+  align-items: stretch;
+  border-bottom: 1px solid var(--vc-border);
+}
+
+.vc-pdf-table-row {
+  align-items: stretch;
+  border-bottom: 1px solid var(--vc-border);
+}
+
+.vc-pdf-table-row:last-child {
+  border-bottom: 0;
+}
+
+.vc-pdf-table-cell {
+  overflow: hidden;
+  border-right: 1px solid var(--vc-border);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+}
+
+.vc-pdf-table-cell:last-of-type {
+  border-right: 0;
+}
+
+.vc-pdf-table-header .vc-pdf-table-cell {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vc-pdf-table-row .vc-pdf-table-cell {
+  display: flex;
+  align-items: flex-start;
+}
+
+.vc-pdf-resize-column,
+.vc-pdf-resize-row {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: var(--vc-accent);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.vc-pdf-resize-column {
+  top: 0;
+  bottom: 0;
+  width: 15px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+}
+
+.vc-pdf-resize-column::before {
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: rgba(216, 155, 37, 0.24);
+  content: "";
+}
+
+.vc-pdf-resize-column svg {
+  position: absolute;
+  padding: 1px;
+  border: 1px solid var(--vc-accent);
+  border-radius: 3px;
+  background: #fffdf7;
+  opacity: 0.58;
+}
+
+.vc-pdf-resize-column:hover::before,
+.vc-pdf-resize-column:focus-visible::before,
+.vc-pdf-resize-column:active::before {
+  background: var(--vc-accent);
+}
+
+.vc-pdf-resize-column:hover svg,
+.vc-pdf-resize-column:focus-visible svg,
+.vc-pdf-resize-column:active svg {
+  opacity: 1;
+}
+
+.vc-pdf-resize-row {
+  right: 0;
+  left: 0;
+  height: 15px;
+  transform: translateY(50%);
+  cursor: row-resize;
+}
+
+.vc-pdf-resize-row::before {
+  height: 2px;
+  width: 100%;
+  border-radius: 2px;
+  background: rgba(216, 155, 37, 0.28);
+  content: "";
+}
+
+.vc-pdf-resize-row svg {
+  position: absolute;
+  padding: 1px 3px;
+  border: 1px solid var(--vc-accent);
+  border-radius: 3px;
+  background: #fffdf7;
+  opacity: 0.62;
+}
+
+.vc-pdf-resize-row:hover::before,
+.vc-pdf-resize-row:focus-visible::before,
+.vc-pdf-resize-row:active::before {
+  background: var(--vc-accent);
+}
+
+.vc-pdf-resize-row:hover svg,
+.vc-pdf-resize-row:focus-visible svg,
+.vc-pdf-resize-row:active svg {
+  opacity: 1;
+}
+
+.vc-pdf-resize-row-header {
+  bottom: 0;
+}
+
+.vc-pdf-resize-row-data {
+  bottom: 0;
+}
+
+.vc-pdf-total-strip {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 8px;
+  border-top: 2px solid;
+  font-size: 11px;
+}
+
+.vc-pdf-total-table {
+  margin-top: 12px;
+}
+
+.vc-pdf-total-row {
+  position: relative;
+  display: flex;
+  min-height: 28px;
+  border-top: 1px solid;
+}
+
+.vc-pdf-total-row > span {
+  min-width: 0;
+  padding: 7px 6px;
+  overflow: hidden;
+  border-right: 1px solid;
+  font-size: 10px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vc-pdf-total-row > span:last-of-type {
+  border-right: 0;
+  text-align: right;
+}
+
+.vc-pdf-amount-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px;
+  border-top: 2px solid;
+  font-size: 9px;
+}
+
+.vc-pdf-amount-words span {
+  color: var(--vc-text-dim);
+}
+
+.vc-pdf-footer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.vc-pdf-footer-grid.vc-pdf-resizable-grid {
+  position: relative;
+  display: flex;
+}
+
+.vc-pdf-footer-grid > div {
+  min-width: 0;
+  padding-top: 7px;
+  border-top: 3px solid;
+  color: var(--vc-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vc-pdf-footer-grid > div strong,
+.vc-pdf-footer-grid > div span {
+  display: block;
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.vc-pdf-footer-grid span {
+  color: var(--vc-text-dim);
+  font-weight: 400;
+}
+
+.vc-pdf-signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 26px;
+  color: var(--vc-text-dim);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vc-pdf-preview-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 7px 11px;
+  border-top: 1px solid var(--vc-border);
+  color: var(--vc-text-faint);
+  font-size: 10.5px;
+}
+
+.vc-pdf-preview-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vc-pdf-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.vc-pdf-status-ready {
+  color: #2f8d59;
+}
+
+.vc-pdf-status-error {
+  color: #b24f49;
+}
+
+.vc-pdf-document-state {
+  display: flex;
+  min-height: 360px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+  margin: auto;
+  padding: 36px;
+  color: var(--vc-text-dim);
+  text-align: center;
+}
+
+.vc-pdf-document-state svg {
+  color: var(--vc-accent);
+}
+
+.vc-pdf-document-state strong {
+  color: var(--vc-text);
+  font-size: 14px;
+}
+
+.vc-pdf-document-state span {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1120px) {
+  .vc-pdf-grid {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .vc-pdf-sheet {
+    min-width: 560px;
+    padding: 18px;
+  }
+}
+
+@media (max-width: 920px) {
+  .vc-pdf-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vc-pdf-preview-card {
+    position: static;
+  }
+
+  .vc-pdf-preview {
+    max-height: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .vc-pdf-form-grid,
+  .vc-pdf-check-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vc-pdf-color-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vc-pdf-sheet {
+    min-width: 520px;
+  }
+}

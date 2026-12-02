@@ -723,6 +723,22 @@ describe("console-schemas — shared client/server validation", () => {
     expect(parsed.rate).toBe(0);
   });
 
+  it("keeps legacy empty BOM objects editable", async () => {
+    // Existing quotations created before BOM fields were populated store
+    // bom_config as `{}`. Saving one must not fail with three vague
+    // `Required` errors for profile, glass and hardware.
+    const { quotationWriteSchema } = await import("@/lib/console-schemas");
+    const parsed = quotationWriteSchema.parse({
+      customer_name: "Ravi",
+      measured_items: [{ description: "Glazing", bom: {} }],
+    });
+    expect(parsed.measured_items[0].bom).toEqual({
+      profile: { system: "", color: "white" },
+      glass: { type: "", thickness: "" },
+      hardware: [],
+    });
+  });
+
   it("rejects a GST percentage above 100", async () => {
     const { quotationWriteSchema } = await import("@/lib/console-schemas");
     const res = quotationWriteSchema.safeParse({

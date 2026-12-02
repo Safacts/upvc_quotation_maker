@@ -9,6 +9,7 @@ import {
 import { hexToRgb } from "./brand";
 import { quotationTotals, measuredLineSqft, sqft, measuredLineTotal, unmeasuredLineTotal, gstSplitDisplay } from "./pricing";
 import type { QuotationTotals } from "./pricing";
+import { normalizePdfLayout, type PdfLayout } from "./pdf-customizer";
 
 // Server-side uPVC QUOTATION PDF.
 //
@@ -114,6 +115,8 @@ export interface QuotationPdfData {
       wastePct: number;
     }>;
   };
+  /** Optional tenant/quotation-specific layout overrides. */
+  layout?: PdfLayout | unknown;
 }
 
 /** 07-Aug-2026 — matches Flutter DateFormat('dd-MMM-yyyy'). */
@@ -341,6 +344,20 @@ async function embedImage(
 }
 
 export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Array> {
+  const layout = normalizePdfLayout(data.layout);
+  // Default values intentionally match the pre-customizer renderer. The
+  // customizer only changes bounded layout tokens, never arbitrary PDF code.
+  const M = layout.page.margin;
+  const C = {
+    headerBand: rgb(...hexToRgb(layout.colors.headerBand)),
+    tableHead: rgb(...hexToRgb(layout.colors.tableHead)),
+    totalsBg: rgb(...hexToRgb(layout.colors.totalsBg)),
+    ink: rgb(...hexToRgb(layout.colors.ink)),
+    muted: rgb(...hexToRgb(layout.colors.muted)),
+    line: rgb(...hexToRgb(layout.colors.line)),
+    white: rgb(1, 1, 1),
+    black: rgb(0, 0, 0),
+  };
   const doc = await PDFDocument.create();
   doc.setTitle(`Quotation ${data.quoteNo || "draft"} - ${data.companyName}`);
   doc.setAuthor(data.companyName);
@@ -436,7 +453,7 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
 
   // ---- Header: logo + company band ----
   if (logoImg) {
-    const lh = 40;
+    const lh = layout.header.logoHeight;
     const lw = (logoImg.width / logoImg.height) * lh;
     page.drawImage(logoImg, { x: (W - lw) / 2, y: y - lh - 10, width: lw, height: lh });
     y -= lh + 16;
@@ -444,7 +461,7 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
     y -= 10;
   }
 
-  const bandH = 56;
+  const bandH = layout.header.bandHeight;
   page.drawRectangle({ x: 0, y: y - bandH, width: W, height: bandH, color: C.headerBand });
   text(data.companyName, W / 2, y - 16, { size: 16, font: bold, color: C.white, align: "center" });
   text(data.companyAddress, W / 2, y - 28, { size: 10, color: C.white, align: "center" });
@@ -462,32 +479,43 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
   const sectionTitle = (label: string) => {
     if (y < 130) { page = doc.addPage(A4); y = H - M - 10; }
     page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.headerBand });
-    text(label, M + 6, y - 12.5, { size: 11, font: bold, color: C.white });
+    text(label, M + 6, y - 12.5, { size: layout.typography.sectionSize, font: bold, color: C.white });
     y -= 22;
   };
 
   // ---- Customer Details ----
-  sectionTitle("Customer Details");
-  const detailCell = (label: string, value: string, x: number, w: number) => {
-    page.drawRectangle({ x, y: y - 18, width: w, height: 18, borderColor: C.line, borderWidth: 0.5 });
-    text(label, x + 4, y - 12.5, { size: 8, font: bold });
-    const labelW = bold.widthOfTextAtSize(label, 8);
-    const maxValW = w - labelW - 12;
-    let str = safe(value);
-    while (reg.widthOfTextAtSize(str, 8.5) > maxValW && str.length > 3) {
-      str = str.substring(0, str.length - 2) + ".";
-    }
-    text(str, x + 4 + labelW + 6, y - 12.5, { size: 8.5 });
-  };
-  const colW = contentW / 4;
-  detailCell("Name", data.customerName, M, colW);
-  detailCell("Reference", data.reference, M + colW, colW);
-  detailCell("Address", data.address, M + colW * 2, colW);
-  detailCell("Contact No", data.contactNo, M + colW * 3, colW);
-  y -= 20;
-  if (data.supplierCompany) {
-    detailCell("Supplier Company", data.supplierCompany, M, colW * 2);
+  if (layout.sections.customerDetails) {
+    sectionTitle("Customer Details");
+    const detailCell = (label: string, value: string, x: number, w: number) => {
+      page.drawRectangle({ x, y: y - 18, width: w, height: 18, borderColor: C.line, borderWidth: layout.table.borderWidth });
+      text(label, x + layout.typography.cellPadding, y - 12.5, { size: 8, font: bold });
+      const labelW = bold.widthOfTextAtSize(label, 8);
+      const maxValW = w - labelW - layout.typography.cellPadding * 3;
+      let str = safe(value);
+      while (reg.widthOfTextAtSize(str, 8.5) > maxValW && str.length > 3) {
+        str = str.substring(0, str.length - 2) + ".";
+      }
+      text(str, x + layout.typography.cellPadding + labelW + 6, y - 12.5, { size: 8.5 });
+    };
+    const detailWeights = Object.values(layout.columns.customerDetails);
+    const detailTotal = detailWeights.reduce((sum, value) => sum + value, 0) || 1;
+    const detailWidths = detailWeights.map((weight) => (weight / detailTotal) * contentW);
+    const detailValues = [
+      ["Name", data.customerName],
+      ["Reference", data.reference],
+      ["Address", data.address],
+      ["Contact No", data.contactNo],
+    ] as const;
+    let detailX = M;
+    detailValues.forEach(([label, value], index) => {
+      detailCell(label, value, detailX, detailWidths[index]);
+      detailX += detailWidths[index];
+    });
     y -= 20;
+    if (data.supplierCompany) {
+      detailCell("Supplier Company", data.supplierCompany, M, detailWidths[0] + detailWidths[1]);
+      y -= 20;
+    }
   }
 
   // ---- Measured items ----
@@ -498,8 +526,8 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
       ? ["S.No", "Description", "W", "H", "Units", "Glass", "SFT", "Rate", "Total"]
       : ["S.No", "Code", "Description", "W", "H", "Units", "Glass", "SFT", "T.SFT", "Rate", "Total"];
     const weights = kprSimplified
-      ? [1, 4.2, 1.3, 1.3, 1.1, 4.2, 1.3, 2.0, 2.4]
-      : [1, 1.5, 4.2, 1.3, 1.3, 1.1, 4.0, 1.3, 1.3, 2.0, 2.4];
+      ? Object.values(layout.columns.measuredKpr)
+      : Object.values(layout.columns.measuredStandard);
     const totalW = weights.reduce((a, b) => a + b, 0);
     const colWidths = weights.map((w) => (w / totalW) * contentW);
     const descColIdx = kprSimplified ? 1 : 2;
@@ -510,12 +538,12 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
       const descCw = colWidths[descColIdx];
       const wrapped: string[] = [];
       for (const line of rawLines) {
-        const w = wrap(line, reg, 7.5, descCw - 8);
+        const w = wrap(line, reg, layout.typography.tableBodySize, descCw - layout.typography.cellPadding * 2);
         if (w.length) wrapped.push(...w);
         else wrapped.push(line);
       }
       const lineCount = Math.max(1, wrapped.length);
-      const rowHeight = Math.max(16, lineCount * 9.5 + 6.5);
+      const rowHeight = Math.max(layout.table.rowMinHeight, lineCount * layout.typography.lineSpacing + layout.typography.cellPadding * 1.625);
       return { rowHeight, wrappedDescLines: wrapped };
     };
 
@@ -526,14 +554,14 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
       for (let i = 0; i < cells.length; i++) {
         const cw = colWidths[i];
         const font = opts.bold ? bold : reg;
-        const size = opts.size ?? 7.5;
+        const size = opts.size ?? layout.typography.tableBodySize;
         if (i === descColIdx) {
           for (let l = 0; l < wrappedDescLines.length; l++) {
             const lineStr = wrappedDescLines[l];
             if (lineStr) {
               page.drawText(lineStr, {
-                x: x + 4,
-                y: yy - 11 - l * 9.5,
+                x: x + layout.typography.cellPadding,
+                y: yy - 11 - l * layout.typography.lineSpacing,
                 size,
                 font,
                 color: opts.color ?? C.ink,
@@ -543,31 +571,31 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
         } else {
           let str = safe(cells[i]).replace(/[\r\n]+/g, " ").trim();
           // Clip if text exceeds cell width - 6
-          while (font.widthOfTextAtSize(str, size) > cw - 6 && str.length > 3) {
+          while (font.widthOfTextAtSize(str, size) > cw - layout.typography.cellPadding * 2 && str.length > 3) {
             str = str.substring(0, str.length - 2) + ".";
           }
           // Right-align numeric columns (W, H, Units, SFT, Rate, Total)
           const isNumeric = kprSimplified ? (i === 2 || i === 3 || i === 4 || i === 6 || i === 7 || i === 8) : (i === 3 || i === 4 || i === 5 || i === 7 || i === 8 || i === 9 || i === 10);
           if (isNumeric) {
-            page.drawText(str, { x: x + cw - 4 - font.widthOfTextAtSize(str, size), y: yy - 11, size, font });
+            page.drawText(str, { x: x + cw - layout.typography.cellPadding - font.widthOfTextAtSize(str, size), y: yy - 11, size, font });
           } else {
-            page.drawText(str, { x: x + 4, y: yy - 11, size, font });
+            page.drawText(str, { x: x + layout.typography.cellPadding, y: yy - 11, size, font });
           }
         }
         x += cw;
       }
-      page.drawRectangle({ x: M, y: yy - rowHeight, width: contentW, height: rowHeight, borderColor: C.line, borderWidth: 0.5 });
+      page.drawRectangle({ x: M, y: yy - rowHeight, width: contentW, height: rowHeight, borderColor: C.line, borderWidth: layout.table.borderWidth });
       return yy - rowHeight;
     };
     // Header row.
-    page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, color: C.tableHead });
+    page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, color: C.tableHead });
     let hx = M;
     for (let i = 0; i < headers.length; i++) {
-      page.drawText(safe(headers[i]), { x: hx + 4, y: y - 11, size: 8, font: bold });
+      page.drawText(safe(headers[i]), { x: hx + layout.typography.cellPadding, y: y - layout.table.headerHeight + layout.typography.tableHeaderSize + 1, size: layout.typography.tableHeaderSize, font: bold });
       hx += colWidths[i];
     }
-    page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, borderColor: C.line, borderWidth: 0.5 });
-    y -= 16;
+    page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, borderColor: C.line, borderWidth: layout.table.borderWidth });
+    y -= layout.table.headerHeight;
     // Data rows.
     for (let idx = 0; idx < data.measured.length; idx++) {
       const m = data.measured[idx];
@@ -607,14 +635,14 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
       if (y - rowHeight < 100) {
         page = doc.addPage(A4);
         y = H - M - 10;
-        page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, color: C.tableHead });
+        page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, color: C.tableHead });
         let rhx = M;
         for (let i = 0; i < headers.length; i++) {
-          page.drawText(safe(headers[i]), { x: rhx + 4, y: y - 11, size: 8, font: bold });
+          page.drawText(safe(headers[i]), { x: rhx + layout.typography.cellPadding, y: y - layout.table.headerHeight + layout.typography.tableHeaderSize + 1, size: layout.typography.tableHeaderSize, font: bold });
           rhx += colWidths[i];
         }
-        page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, borderColor: C.line, borderWidth: 0.5 });
-        y -= 16;
+        page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, borderColor: C.line, borderWidth: layout.table.borderWidth });
+        y -= layout.table.headerHeight;
       }
       y = drawRow(cells, y);
     }
@@ -625,38 +653,38 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
   if (data.unmeasured.length) {
     sectionTitle("Add Items without Measurements (Only Quantity)");
     const headers = ["S.No", "Description", "Units", "Rate Per Unit", "Total"];
-    const weights = [1, 6, 1.5, 2.5, 2.5];
+    const weights = Object.values(layout.columns.unmeasured);
     const totalW = weights.reduce((a, b) => a + b, 0);
     const colWidths = weights.map((w) => (w / totalW) * contentW);
-    page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, color: C.tableHead });
+    page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, color: C.tableHead });
     let hx = M;
     for (let i = 0; i < headers.length; i++) {
-      page.drawText(safe(headers[i]), { x: hx + 4, y: y - 11, size: 8, font: bold });
+      page.drawText(safe(headers[i]), { x: hx + layout.typography.cellPadding, y: y - layout.table.headerHeight + layout.typography.tableHeaderSize + 1, size: layout.typography.tableHeaderSize, font: bold });
       hx += colWidths[i];
     }
-    page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, borderColor: C.line, borderWidth: 0.5 });
-    y -= 16;
+    page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, borderColor: C.line, borderWidth: layout.table.borderWidth });
+    y -= layout.table.headerHeight;
     for (let idx = 0; idx < data.unmeasured.length; idx++) {
       const u = data.unmeasured[idx];
       const descLines: string[] = [];
       for (const line of safe(u.description).split("\n")) {
-        const w = wrap(line, reg, 8, colWidths[1] - 8);
+        const w = wrap(line, reg, layout.typography.tableBodySize, colWidths[1] - layout.typography.cellPadding * 2);
         if (w.length) descLines.push(...w);
         else descLines.push(line);
       }
       const numLines = Math.max(1, descLines.length);
-      const rowHeight = Math.max(16, numLines * 10 + 6);
+      const rowHeight = Math.max(layout.table.rowMinHeight, numLines * layout.typography.lineSpacing + layout.typography.cellPadding * 1.5);
       if (y - rowHeight < 100) {
         page = doc.addPage(A4);
         y = H - M - 10;
-        page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, color: C.tableHead });
+        page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, color: C.tableHead });
         let rhx = M;
         for (let i = 0; i < headers.length; i++) {
-          page.drawText(safe(headers[i]), { x: rhx + 4, y: y - 11, size: 8, font: bold });
+          page.drawText(safe(headers[i]), { x: rhx + layout.typography.cellPadding, y: y - layout.table.headerHeight + layout.typography.tableHeaderSize + 1, size: layout.typography.tableHeaderSize, font: bold });
           rhx += colWidths[i];
         }
-        page.drawRectangle({ x: M, y: y - 16, width: contentW, height: 16, borderColor: C.line, borderWidth: 0.5 });
-        y -= 16;
+        page.drawRectangle({ x: M, y: y - layout.table.headerHeight, width: contentW, height: layout.table.headerHeight, borderColor: C.line, borderWidth: layout.table.borderWidth });
+        y -= layout.table.headerHeight;
       }
       const cells = [String(idx + 1), u.description, String(u.units), fmtMoney(u.rate), fmtMoney(unmeasuredLineTotal({ units: u.units, rate: u.rate }))];
       let x = M;
@@ -665,17 +693,17 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
         if (i === 1) {
           for (let l = 0; l < descLines.length; l++) {
             if (descLines[l]) {
-              page.drawText(descLines[l], { x: x + 4, y: y - 11 - l * 10, size: 8 });
+              page.drawText(descLines[l], { x: x + layout.typography.cellPadding, y: y - 11 - l * layout.typography.lineSpacing, size: layout.typography.tableBodySize });
             }
           }
         } else if (i >= 2) {
-          page.drawText(safe(cells[i]), { x: x + cw - 4 - reg.widthOfTextAtSize(safe(cells[i]), 8), y: y - 11, size: 8 });
+          page.drawText(safe(cells[i]), { x: x + cw - layout.typography.cellPadding - reg.widthOfTextAtSize(safe(cells[i]), layout.typography.tableBodySize), y: y - 11, size: layout.typography.tableBodySize });
         } else {
-          page.drawText(safe(cells[i]), { x: x + 4, y: y - 11, size: 8 });
+          page.drawText(safe(cells[i]), { x: x + layout.typography.cellPadding, y: y - 11, size: layout.typography.tableBodySize });
         }
         x += cw;
       }
-      page.drawRectangle({ x: M, y: y - rowHeight, width: contentW, height: rowHeight, borderColor: C.line, borderWidth: 0.5 });
+      page.drawRectangle({ x: M, y: y - rowHeight, width: contentW, height: rowHeight, borderColor: C.line, borderWidth: layout.table.borderWidth });
       y -= rowHeight;
     }
     y -= 6;
@@ -683,52 +711,56 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
 
   // ---- Totals table (full-width, matches Flutter _buildTotalsTable) ----
   if (y < 150) { page = doc.addPage(A4); y = H - M - 10; }
+  const totalWeights = Object.values(layout.columns.totals);
+  const totalWeight = totalWeights.reduce((sum, value) => sum + value, 0) || 1;
+  const totalWidths = totalWeights.map((weight) => (weight / totalWeight) * contentW);
+  const drawTotalsRow = (leftLabel: string, leftValue: string, rightLabel: string, rightValue: string) => {
+    page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
+    const starts = [M, M + totalWidths[0], M + totalWidths[0] + totalWidths[1], M + totalWidths[0] + totalWidths[1] + totalWidths[2]];
+    if (leftLabel) text(leftLabel, starts[0] + 6, y - 12.5, { size: 10, font: bold });
+    if (leftValue) text(leftValue, starts[1] + 6, y - 12.5, { size: 10 });
+    if (rightLabel) text(rightLabel, starts[2] + 6, y - 12.5, { size: 10, font: bold });
+    if (rightValue) rightText(rightValue, M + contentW - 6, y - 12.5, { size: 10, font: rightLabel === "Grand Total" || rightLabel === "Remaining Balance" ? bold : reg });
+    let x = M;
+    for (const width of totalWidths) {
+      page.drawRectangle({ x, y: y - 18, width, height: 18, borderColor: C.line, borderWidth: layout.table.borderWidth });
+      x += width;
+    }
+  };
   // Row 1: Total SFT + value | Subtotal + value
-  page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-  text("Total SFT", M + 6, y - 12.5, { size: 10, font: bold });
-  text(fmtSft(data.totals.totalSqft), M + contentW / 2 + 6, y - 12.5, { size: 10 });
-  rightText("Subtotal", M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-  rightText(fmtMoney(data.totals.subtotal), M + contentW - 6, y - 12.5, { size: 10 });
+  drawTotalsRow("Total SFT", fmtSft(data.totals.totalSqft), "Subtotal", fmtMoney(data.totals.subtotal));
   y -= 18;
   // Row 2: Transport + value | tax split (if applicable). Inter-state renders
   // a single IGST line; intra-state renders CGST + SGST (paisa-exact).
-  page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-  text("Transport", M + 6, y - 12.5, { size: 10, font: bold });
-  text(fmtMoney(data.totals.transport), M + contentW / 2 + 6, y - 12.5, { size: 10 });
+  let taxLabel = "";
+  let taxValue = "";
   if (data.totals.gstPercentage > 0) {
     const split = gstSplitDisplay(data.totals.gstAmount, data.isInterstate === true);
     const halfRate = (data.totals.gstPercentage / 2).toFixed(1);
     if (data.isInterstate === true) {
-      rightText(`IGST @ ${data.totals.gstPercentage}%`, M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-      rightText(fmtMoney(split.igst), M + contentW - 6, y - 12.5, { size: 10 });
+      taxLabel = `IGST @ ${data.totals.gstPercentage}%`;
+      taxValue = fmtMoney(split.igst);
     } else {
-      rightText(`CGST @ ${halfRate}%`, M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-      rightText(fmtMoney(split.cgst), M + contentW - 6, y - 12.5, { size: 10 });
+      taxLabel = `CGST @ ${halfRate}%`;
+      taxValue = fmtMoney(split.cgst);
     }
   }
+  drawTotalsRow("Transport", fmtMoney(data.totals.transport), taxLabel, taxValue);
   y -= 18;
   if (data.totals.gstPercentage > 0 && data.isInterstate !== true) {
     const split = gstSplitDisplay(data.totals.gstAmount, false);
     const halfRate = (data.totals.gstPercentage / 2).toFixed(1);
     if (y < 150) { page = doc.addPage(A4); y = H - M - 10; }
-    page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-    rightText(`SGST @ ${halfRate}%`, M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-    rightText(fmtMoney(split.sgst), M + contentW - 6, y - 12.5, { size: 10 });
+    drawTotalsRow("", "", `SGST @ ${halfRate}%`, fmtMoney(split.sgst));
     y -= 18;
   }
   // Row 3: empty | empty | Grand Total + value
-  page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-  rightText("Grand Total", M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-  rightText(fmtMoney(data.totals.grandTotal), M + contentW - 6, y - 12.5, { size: 10, font: bold });
+  drawTotalsRow("", "", "Grand Total", fmtMoney(data.totals.grandTotal));
   y -= 18;
 
   // Row 3b: Advance Paid and Remaining Amount (if advance is recorded)
   if (data.totals.advancePaid > 0) {
-    page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-    text("Advance Paid", M + 6, y - 12.5, { size: 10, font: bold });
-    text(`- ${fmtMoney(data.totals.advancePaid)}`, M + contentW / 2 + 6, y - 12.5, { size: 10 });
-    rightText("Remaining Balance", M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-    rightText(fmtMoney(data.totals.balanceDue), M + contentW - 6, y - 12.5, { size: 10, font: bold });
+    drawTotalsRow("Advance Paid", `- ${fmtMoney(data.totals.advancePaid)}`, "Remaining Balance", fmtMoney(data.totals.balanceDue));
     y -= 18;
   }
 
@@ -740,43 +772,50 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
   y -= 26;
 
   // ---- Bank Details + Terms (220 pt look-ahead guard against footer collision) ----
-  if (y < 220) { page = doc.addPage(A4); y = H - M - 10; }
-  const halfW = (contentW - 12) / 2;
-  page.drawRectangle({ x: M, y: y - 18, width: halfW, height: 18, color: C.headerBand });
-  text("Bank Details", M + 6, y - 12.5, { size: 10, font: bold, color: C.white });
+  if (layout.sections.bankTerms) {
+    if (y < 220) { page = doc.addPage(A4); y = H - M - 10; }
+    const bankWeights = Object.values(layout.columns.bankTerms);
+    const bankWeightTotal = bankWeights.reduce((sum, value) => sum + value, 0) || 1;
+    const bankW = (contentW - 12) * (bankWeights[0] / bankWeightTotal);
+    const termsW = (contentW - 12) * (bankWeights[1] / bankWeightTotal);
+    page.drawRectangle({ x: M, y: y - 18, width: bankW, height: 18, color: C.headerBand });
+    text("Bank Details", M + 6, y - 12.5, { size: 10, font: bold, color: C.white });
 
-  page.drawRectangle({ x: M + halfW + 12, y: y - 18, width: halfW, height: 18, color: C.headerBand });
-  text("Terms & Conditions", M + halfW + 18, y - 12.5, { size: 10, font: bold, color: C.white });
-  y -= 22;
+    page.drawRectangle({ x: M + bankW + 12, y: y - 18, width: termsW, height: 18, color: C.headerBand });
+    text("Terms & Conditions", M + bankW + 18, y - 12.5, { size: 10, font: bold, color: C.white });
+    y -= 22;
 
-  const bankLines = [
-    `Company Name : ${data.companyName}`,
-    `Bank Name & Branch : ${data.bankName} - ${data.bankBranch}`,
-    `Account No : ${data.bankAccountNo}`,
-    `IFSC : ${data.bankIfsc}`,
-  ];
-  let by = y;
-  for (const ln of bankLines) {
-    text(ln, M, by - 10, { size: 8 });
-    by -= 12;
-  }
-
-  let ty = y;
-  for (const t of data.termsAndConditions.slice(0, 8)) {
-    for (const ln of wrap(t, reg, 7.5, halfW - 4)) {
-      text(ln, M + halfW + 12, ty - 10, { size: 7.5 });
-      ty -= 11;
+    const bankLines = [
+      `Company Name : ${data.companyName}`,
+      `Bank Name & Branch : ${data.bankName} - ${data.bankBranch}`,
+      `Account No : ${data.bankAccountNo}`,
+      `IFSC : ${data.bankIfsc}`,
+    ];
+    let by = y;
+    for (const ln of bankLines) {
+      text(ln, M, by - 10, { size: 8 });
+      by -= 12;
     }
+
+    let ty = y;
+    for (const t of data.termsAndConditions.slice(0, 8)) {
+      for (const ln of wrap(t, reg, 7.5, termsW - 4)) {
+        text(ln, M + bankW + 12, ty - 10, { size: 7.5 });
+        ty -= 11;
+      }
+    }
+    y = Math.min(by, ty) - 16;
   }
-  y = Math.min(by, ty) - 16;
 
   // ---- Signatures ----
-  if (y < 110) { page = doc.addPage(A4); y = H - M - 10; }
-  text("Authorised Signature", M, y - 12, { size: 10, font: bold });
-  rightText("Customer Signature", W - M, y - 12, { size: 10, font: bold });
+  if (layout.sections.signatures) {
+    if (y < 110) { page = doc.addPage(A4); y = H - M - 10; }
+    text("Authorised Signature", M, y - 12, { size: 10, font: bold });
+    rightText("Customer Signature", W - M, y - 12, { size: 10, font: bold });
+  }
 
   // ---- Window Elevation & CAD Measurement Schedule Pages ----
-  const shouldDrawCad = data.includeCad !== false;
+  const shouldDrawCad = data.includeCad !== false && layout.sections.cad;
   const validMeasured = shouldDrawCad
     ? (data.measured || []).filter((item) => item.width > 0 && item.height > 0)
     : [];
@@ -805,19 +844,19 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
   }
 
   // ---- BOM Table Page (Eva-grade Profile BOQ) ----
-  if (data.bomLines && data.bomLines.length > 0) {
+  if (layout.sections.bom && data.bomLines && data.bomLines.length > 0) {
     const bomPage = doc.addPage(A4);
     drawBomTable(bomPage, data.bomLines, { reg, bold }, M, H - M - 10, contentW);
   }
 
   // ---- Glass Schedule Page ----
-  if (data.glassSchedule && data.glassSchedule.length > 0) {
+  if (layout.sections.glassSchedule && data.glassSchedule && data.glassSchedule.length > 0) {
     const glassPage = doc.addPage(A4);
     drawGlassSchedule(glassPage, data.glassSchedule, { reg, bold }, M, H - M - 10, contentW);
   }
 
   // ---- Cutting Summary Page (Eva-grade Profile Cutting Optimization) ----
-  if (data.cuttingSummary && data.cuttingSummary.bars && data.cuttingSummary.bars.length > 0) {
+  if (layout.sections.cuttingSummary && data.cuttingSummary && data.cuttingSummary.bars && data.cuttingSummary.bars.length > 0) {
     const cutPage = doc.addPage(A4);
     drawCuttingSummary(cutPage, data.cuttingSummary, { reg, bold }, M, H - M - 10, contentW);
   }

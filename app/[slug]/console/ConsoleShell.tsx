@@ -202,6 +202,7 @@ const NAV = [
   { key: "leads", label: "CRM (Leads)", icon: PhoneCall, hint: "7" },
   { key: "projects", label: "Projects", icon: FolderKanban, hint: "8" },
   { key: "reports", label: "Reports", icon: BarChart3, hint: "9" },
+  { key: "pdf-customizer", label: "PDF Customizer", icon: SlidersHorizontal, hint: "" },
 ] as const;
 
 /** Minimum width for the console. Below this, the mobile portal is the right surface. */
