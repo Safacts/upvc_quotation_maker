@@ -1,7 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import {
+  Download,
+  GripVertical,
+  MoveHorizontal,
+  MoveVertical,
+  RotateCcw,
+  Save,
+  SlidersHorizontal,
+  Table2,
+} from "lucide-react";
 import {
   DEFAULT_PDF_LAYOUT,
   KPR_MEASURED_COLUMNS,
@@ -13,6 +23,26 @@ import {
 } from "@/lib/pdf-customizer";
 
 type Props = { slug: string; initialQuotationId: string };
+type ColumnGroup = "measuredStandard" | "measuredKpr" | "unmeasured";
+type PreviewMode = "measured" | "unmeasured";
+
+type DragState =
+  | {
+      axis: "column";
+      group: ColumnGroup;
+      leftKey: string;
+      rightKey: string;
+      startX: number;
+      leftStart: number;
+      rightStart: number;
+      totalWeight: number;
+    }
+  | {
+      axis: "row";
+      target: "headerHeight" | "rowMinHeight";
+      startY: number;
+      startValue: number;
+    };
 
 const labelMap = {
   ...pdfColumnLabels(STANDARD_MEASURED_COLUMNS),
@@ -30,23 +60,6 @@ const sectionLabels: Record<keyof PdfLayout["sections"], string> = {
   cuttingSummary: "Cutting summary page",
 };
 
-const cardStyle: CSSProperties = {
-  border: "1px solid #e7e5e4",
-  borderRadius: 14,
-  background: "#fff",
-  boxShadow: "0 8px 24px rgba(68, 35, 10, .06)",
-};
-
-const fieldStyle: CSSProperties = {
-  width: "100%",
-  minHeight: 36,
-  border: "1px solid #d6d3d1",
-  borderRadius: 8,
-  padding: "7px 9px",
-  background: "#fff",
-  color: "#292524",
-};
-
 function cloneDefault(): PdfLayout {
   return normalizePdfLayout(JSON.parse(JSON.stringify(DEFAULT_PDF_LAYOUT)));
 }
@@ -56,8 +69,18 @@ function numberValue(value: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 function safeQuoteFilename(value: string): string {
   return value.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 70) || "quotation";
+}
+
+function columnBoundaryPercent(values: Record<string, number>, columns: readonly string[], index: number): number {
+  const total = columns.reduce((sum, key) => sum + Number(values[key] || 0), 0) || 1;
+  const through = columns.slice(0, index + 1).reduce((sum, key) => sum + Number(values[key] || 0), 0);
+  return (through / total) * 100;
 }
 
 export default function PdfCustomizerClient({ slug, initialQuotationId }: Props) {
@@ -67,11 +90,27 @@ export default function PdfCustomizerClient({ slug, initialQuotationId }: Props)
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [rendering, setRendering] = useState(false);
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("measured");
+  const [drag, setDrag] = useState<DragState | null>(null);
   const [message, setMessage] = useState("Loading tenant PDF template…");
+  const tableStageRef = useRef<HTMLDivElement | null>(null);
 
   const isKpr = slug.toLowerCase().replace(/[^a-z0-9]/g, "") === "kprupvc";
+  const measuredGroup: ColumnGroup = isKpr ? "measuredKpr" : "measuredStandard";
   const measuredColumns = isKpr ? KPR_MEASURED_COLUMNS : STANDARD_MEASURED_COLUMNS;
-  const measuredWeights = isKpr ? layout.columns.measuredKpr : layout.columns.measuredStandard;
+  const measuredWeights = layout.columns[measuredGroup] as Record<string, number>;
+
+  const directGroup: ColumnGroup = previewMode === "measured" ? measuredGroup : "unmeasured";
+  const directColumns = previewMode === "measured" ? measuredColumns : UNMEASURED_COLUMNS;
+  const directWeights = layout.columns[directGroup] as Record<string, number>;
+  const measuredTotal = useMemo(
+    () => Object.values(measuredWeights).reduce((sum, value) => sum + Number(value || 0), 0),
+    [measuredWeights],
+  );
+  const unmeasuredTotal = useMemo(
+    () => Object.values(layout.columns.unmeasured).reduce((sum, value) => sum + Number(value || 0), 0),
+    [layout.columns.unmeasured],
+  );
 
   useEffect(() => {
     let active = true;
@@ -81,7 +120,7 @@ export default function PdfCustomizerClient({ slug, initialQuotationId }: Props)
         if (!response.ok) throw new Error(data?.error || "Unable to load template");
         if (!active) return;
         setLayout(normalizePdfLayout(data.layout));
-        setMessage(data.updated_at ? `Saved template loaded · ${new Date(data.updated_at).toLocaleString()}` : "Using the default template");
+        setMessage(data.updated_at ? "Saved template loaded · " + new Date(data.updated_at).toLocaleString() : "Using the default template");
       })
       .catch((error) => {
         if (active) setMessage(String(error?.message || "Using the default template"));
@@ -94,23 +133,57 @@ export default function PdfCustomizerClient({ slug, initialQuotationId }: Props)
 
   useEffect(() => {
     if (!quotationId) return;
-    fetch(`/api/console/quotations/${encodeURIComponent(quotationId)}`, { credentials: "same-origin" })
+    fetch("/api/console/quotations/" + encodeURIComponent(quotationId), { credentials: "same-origin" })
       .then(async (response) => {
         if (!response.ok) return;
         const data = await response.json();
-        if (data?.quotation?.quote_no) setQuoteLabel(`Quotation ${data.quotation.quote_no}`);
+        if (data?.quotation?.quote_no) setQuoteLabel("Quotation " + data.quotation.quote_no);
       })
       .catch(() => undefined);
   }, [quotationId]);
 
-  const measuredTotal = useMemo(
-    () => Object.values(measuredWeights).reduce((sum, value) => sum + Number(value || 0), 0),
-    [measuredWeights],
-  );
-  const unmeasuredTotal = useMemo(
-    () => Object.values(layout.columns.unmeasured).reduce((sum, value) => sum + Number(value || 0), 0),
-    [layout.columns.unmeasured],
-  );
+  useEffect(() => {
+    if (!drag) return;
+
+    const onMove = (event: PointerEvent) => {
+      if (drag.axis === "row") {
+        const limit = drag.target === "headerHeight" ? { min: 10, max: 30 } : { min: 16, max: 80 };
+        const value = Math.round(clamp(drag.startValue + event.clientY - drag.startY, limit.min, limit.max) * 2) / 2;
+        setLayout((current) => normalizePdfLayout({
+          ...current,
+          table: { ...current.table, [drag.target]: value },
+        }));
+        setMessage("Dragging " + (drag.target === "headerHeight" ? "table header height" : "data-row height") + " · " + value.toFixed(1) + " pt");
+        return;
+      }
+
+      const stageWidth = tableStageRef.current?.getBoundingClientRect().width || 1;
+      const pairTotal = drag.leftStart + drag.rightStart;
+      const deltaWeight = ((event.clientX - drag.startX) / stageWidth) * drag.totalWeight;
+      const left = clamp(Math.round((drag.leftStart + deltaWeight) * 20) / 20, 0.25, pairTotal - 0.25);
+      const right = Math.round((pairTotal - left) * 20) / 20;
+      setLayout((current) => normalizePdfLayout({
+        ...current,
+        columns: {
+          ...current.columns,
+          [drag.group]: {
+            ...current.columns[drag.group],
+            [drag.leftKey]: left,
+            [drag.rightKey]: right,
+          },
+        },
+      }));
+      setMessage("Dragging " + (labelMap[drag.leftKey] || drag.leftKey) + " / " + (labelMap[drag.rightKey] || drag.rightKey) + " columns");
+    };
+
+    const onUp = () => setDrag(null);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp, { once: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [drag]);
 
   function updateScalar(section: "page" | "header" | "typography" | "table", key: string, value: number) {
     setLayout((current) => normalizePdfLayout({
@@ -119,11 +192,46 @@ export default function PdfCustomizerClient({ slug, initialQuotationId }: Props)
     }));
   }
 
-  function updateColumn(group: "measuredStandard" | "measuredKpr" | "unmeasured", key: string, value: number) {
+  function updateColumn(group: ColumnGroup, key: string, value: number) {
     setLayout((current) => normalizePdfLayout({
       ...current,
       columns: { ...current.columns, [group]: { ...current.columns[group], [key]: value } },
     }));
+  }
+
+  function startColumnDrag(event: ReactPointerEvent<HTMLButtonElement>, group: ColumnGroup, leftKey: string, rightKey: string) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const values = layout.columns[group] as Record<string, number>;
+    setDrag({
+      axis: "column",
+      group,
+      leftKey,
+      rightKey,
+      startX: event.clientX,
+      leftStart: Number(values[leftKey] || 0.25),
+      rightStart: Number(values[rightKey] || 0.25),
+      totalWeight: Object.values(values).reduce((sum, value) => sum + Number(value || 0), 0) || 1,
+    });
+    setMessage("Drag " + (labelMap[leftKey] || leftKey) + " / " + (labelMap[rightKey] || rightKey) + " boundary");
+  }
+
+  function startRowDrag(event: ReactPointerEvent<HTMLButtonElement>, target: "headerHeight" | "rowMinHeight") {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setDrag({ axis: "row", target, startY: event.clientY, startValue: layout.table[target] });
+    setMessage("Drag " + (target === "headerHeight" ? "table header" : "data-row") + " height");
+  }
+
+  function handleColumnKey(event: ReactKeyboardEvent<HTMLButtonElement>, group: ColumnGroup, leftKey: string, rightKey: string) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const values = layout.columns[group] as Record<string, number>;
+    const pairTotal = Number(values[leftKey] || 0.25) + Number(values[rightKey] || 0.25);
+    const delta = (event.key === "ArrowRight" ? 1 : -1) * (event.shiftKey ? 0.5 : 0.1);
+    const left = clamp(Math.round((Number(values[leftKey] || 0.25) + delta) * 20) / 20, 0.25, pairTotal - 0.25);
+    updateColumn(group, leftKey, left);
+    updateColumn(group, rightKey, Math.round((pairTotal - left) * 20) / 20);
   }
 
   function updateSection(key: keyof PdfLayout["sections"], value: boolean) {
@@ -183,7 +291,7 @@ export default function PdfCustomizerClient({ slug, initialQuotationId }: Props)
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `${safeQuoteFilename(quoteLabel)}_custom.pdf`;
+      anchor.download = safeQuoteFilename(quoteLabel) + "_custom.pdf";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -196,130 +304,178 @@ export default function PdfCustomizerClient({ slug, initialQuotationId }: Props)
     }
   }
 
-  function renderColumnControls(
-    group: "measuredStandard" | "measuredKpr" | "unmeasured",
-    columns: readonly string[],
-    values: Record<string, number>,
-  ) {
+  function renderColumnControls(group: ColumnGroup, columns: readonly string[], values: Record<string, number>) {
+    const total = Object.values(values).reduce((sum, value) => sum + Number(value || 0), 0) || 1;
     return columns.map((key) => {
       const value = Number(values[key] || 0);
-      const percent = value / (group === "unmeasured" ? unmeasuredTotal : measuredTotal) * 100;
+      const percent = value / total * 100;
       return (
-        <div key={`${group}-${key}`} style={{ display: "grid", gridTemplateColumns: "112px minmax(90px, 1fr) 58px 48px", gap: 8, alignItems: "center", marginBottom: 8 }}>
-          <label htmlFor={`${group}-${key}`} style={{ fontSize: 12, fontWeight: 650 }}>{labelMap[key] || key}</label>
-          <input id={`${group}-${key}`} type="range" min="0.25" max="12" step="0.05" value={value} onChange={(event) => updateColumn(group, key, numberValue(event.target.value, value))} />
-          <input aria-label={`${labelMap[key] || key} weight`} style={{ ...fieldStyle, minHeight: 30, padding: "4px 6px" }} type="number" min="0.25" max="12" step="0.05" value={value} onChange={(event) => updateColumn(group, key, numberValue(event.target.value, value))} />
-          <span style={{ color: "#78716c", fontSize: 11, textAlign: "right" }}>{percent.toFixed(0)}%</span>
+        <div key={group + "-" + key} className="vc-pdf-weight-row">
+          <label htmlFor={group + "-" + key} className="vc-label">{labelMap[key] || key}</label>
+          <input id={group + "-" + key} type="range" min="0.25" max="20" step="0.05" value={value} onChange={(event) => updateColumn(group, key, numberValue(event.target.value, value))} />
+          <input aria-label={(labelMap[key] || key) + " weight"} className="vc-input vc-pdf-number" type="number" min="0.25" max="20" step="0.05" value={value} onChange={(event) => updateColumn(group, key, numberValue(event.target.value, value))} />
+          <span className="vc-pdf-percent">{percent.toFixed(0)}%</span>
         </div>
       );
     });
   }
 
-  const previewColumns = measuredColumns.map((key) => ({ key, label: labelMap[key] || key, weight: Number(measuredWeights[key] || 1) }));
+  function renderDirectTable() {
+    const headerHeight = Math.max(30, layout.table.headerHeight * 1.75);
+    const rowHeight = Math.max(34, layout.table.rowMinHeight * 1.75);
+    const descriptions = previewMode === "measured"
+      ? ["Sample window description", "Sliding door with mesh", "Fixed glazing panel"]
+      : ["Installation labour", "Hardware and accessories", "Transport"];
+
+    return (
+      <div className="vc-pdf-table-stage" ref={tableStageRef}>
+        <div className="vc-pdf-table-header" style={{ minHeight: headerHeight, background: layout.colors.tableHead, borderColor: layout.colors.line }}>
+          {directColumns.map((key) => (
+            <div key={key} className="vc-pdf-table-cell" style={{ flex: Number(directWeights[key] || 1) + " 1 0", minWidth: 0, padding: layout.typography.cellPadding, fontSize: layout.typography.tableHeaderSize, color: layout.colors.ink, borderColor: layout.colors.line }}>
+              {labelMap[key] || key}
+            </div>
+          ))}
+          {directColumns.slice(0, -1).map((key, index) => {
+            const next = directColumns[index + 1];
+            return (
+              <button
+                key={"column-grip-" + key}
+                type="button"
+                className="vc-pdf-resize-column"
+                aria-label={"Resize " + (labelMap[key] || key) + " and " + (labelMap[next] || next) + " columns"}
+                title="Drag to resize columns · arrow keys also work"
+                style={{ left: columnBoundaryPercent(directWeights, directColumns, index) + "%" }}
+                onPointerDown={(event) => startColumnDrag(event, directGroup, key, next)}
+                onKeyDown={(event) => handleColumnKey(event, directGroup, key, next)}
+              >
+                <GripVertical size={13} />
+              </button>
+            );
+          })}
+          <button type="button" className="vc-pdf-resize-row vc-pdf-resize-row-header" aria-label="Resize table header height" title="Drag to resize table header height" onPointerDown={(event) => startRowDrag(event, "headerHeight")}>
+            <MoveVertical size={13} />
+          </button>
+        </div>
+
+        {descriptions.map((description, index) => (
+          <div key={description} className="vc-pdf-table-row" style={{ minHeight: rowHeight, background: index % 2 ? "#fbfcfd" : "#fff", borderColor: layout.colors.line }}>
+            {directColumns.map((key, columnIndex) => (
+              <div key={key} className="vc-pdf-table-cell" style={{ flex: Number(directWeights[key] || 1) + " 1 0", minWidth: 0, minHeight: rowHeight, padding: layout.typography.cellPadding, fontSize: layout.typography.tableBodySize, color: key === "description" ? layout.colors.ink : layout.colors.muted, borderColor: layout.colors.line, whiteSpace: key === "description" ? "normal" : "nowrap" }}>
+                {key === "serial" ? index + 1 : key === "description" ? description : columnIndex % 2 ? "1200" : "Rs. 4,500"}
+              </div>
+            ))}
+            {index === 0 && <button type="button" className="vc-pdf-resize-row vc-pdf-resize-row-data" aria-label="Resize data-row height" title="Drag to resize data-row height" onPointerDown={(event) => startRowDrag(event, "rowMinHeight")}><MoveHorizontal size={13} /></button>}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const sheetHeaderHeight = Math.max(54, layout.header.bandHeight * 0.9);
 
   return (
-    <main style={{ minHeight: "100vh", background: "linear-gradient(135deg,#fffaf5 0%,#f8fafc 100%)", padding: "22px clamp(12px, 3vw, 36px) 48px", color: "#292524" }}>
-      <div style={{ maxWidth: 1500, margin: "0 auto" }}>
-        <header style={{ ...cardStyle, padding: "20px 22px", marginBottom: 18, display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center", justifyContent: "space-between" }}>
-          <div>
-            <div style={{ color: "#c2410c", fontSize: 11, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase" }}>UPVC Console · New module</div>
-            <h1 style={{ margin: "6px 0 5px", fontSize: "clamp(22px, 3vw, 34px)", letterSpacing: "-.03em" }}>PDF Customizer</h1>
-            <p style={{ margin: 0, color: "#78716c", maxWidth: 760 }}>Adjust the generated quotation layout without touching the existing quotation editor. Column weights control the final PDF widths; all values are bounded and tenant-scoped.</p>
+    <div className="vc-pad vc-pdf-page">
+      <div className="vc-card vc-pdf-header-card">
+        <div className="vc-card-head">
+          <div className="vc-card-head-left">
+            <SlidersHorizontal size={16} color="var(--vc-accent)" />
+            <div>
+              <div className="vc-card-title">PDF Customizer</div>
+              <div className="vc-muted">Tune quotation PDFs for this client without changing the normal quotation editor.</div>
+            </div>
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" onClick={() => { setLayout(cloneDefault()); setMessage("Reset to the safe default layout. Save if you want this as the client template."); }} style={{ ...fieldStyle, width: "auto", cursor: "pointer", fontWeight: 700 }}>Reset</button>
-            <button type="button" disabled={saving || loading} onClick={saveTemplate} style={{ ...fieldStyle, width: "auto", cursor: saving ? "wait" : "pointer", background: "#9a3412", color: "#fff", borderColor: "#9a3412", fontWeight: 750 }}>{saving ? "Saving…" : "Save client template"}</button>
+          <div className="vc-card-actions">
+            <button type="button" className="vc-btn" onClick={() => { setLayout(cloneDefault()); setMessage("Reset to the safe default layout. Save if you want this as the client template."); }}><RotateCcw size={13} /> Reset</button>
+            <button type="button" className="vc-btn vc-btn-primary" disabled={saving || loading} onClick={saveTemplate}><Save size={13} />{saving ? "Saving…" : "Save client template"}</button>
           </div>
-        </header>
+        </div>
+        <div className="vc-pdf-header-note"><strong>Direct editing is on:</strong> drag the gold column grips to change widths, or drag the horizontal grips to change table header and data-row heights. The sliders and number fields below remain available for exact values.</div>
+      </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(320px, 460px) minmax(0, 1fr)", gap: 18, alignItems: "start" }}>
-          <section style={{ ...cardStyle, padding: 18 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", marginBottom: 14 }}>
-              <h2 style={{ margin: 0, fontSize: 17 }}>Layout controls</h2>
-              <span style={{ color: "#78716c", fontSize: 11 }}>{loading ? "Loading…" : "Live"}</span>
+      <div className="vc-pdf-grid">
+        <section className="vc-card vc-pdf-controls-card">
+          <div className="vc-card-head"><span className="vc-card-title"><SlidersHorizontal size={14} /> Layout controls</span><span className="vc-muted">{loading ? "Loading…" : "Live"}</span></div>
+          <div className="vc-pdf-controls">
+            <div className="vc-field vc-pdf-quotation-field">
+              <label className="vc-label" htmlFor="quotation-id">Quotation ID for customized download</label>
+              <input id="quotation-id" className="vc-input" value={quotationId} onChange={(event) => setQuotationId(event.target.value)} placeholder="Paste a saved quotation UUID" />
+              <span className="vc-muted">This generates a separate customized copy. The normal Download PDF button remains untouched.</span>
             </div>
 
-            <label style={{ display: "block", fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Quotation ID for customized download</label>
-            <input value={quotationId} onChange={(event) => setQuotationId(event.target.value)} placeholder="Paste a saved quotation UUID" style={{ ...fieldStyle, marginBottom: 4 }} />
-            <div style={{ fontSize: 11, color: "#78716c", marginBottom: 16 }}>This module generates a separate customized copy. The normal Download PDF button remains untouched.</div>
-
-            <fieldset style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
-              <legend style={{ fontWeight: 800, fontSize: 13, marginBottom: 8 }}>Page and typography</legend>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 9 }}>
-                <label style={{ fontSize: 12 }}>Page margin (pt)<input style={fieldStyle} type="number" min="18" max="56" step="1" value={layout.page.margin} onChange={(event) => updateScalar("page", "margin", numberValue(event.target.value, layout.page.margin))} /></label>
-                <label style={{ fontSize: 12 }}>Header band (pt)<input style={fieldStyle} type="number" min="36" max="90" step="1" value={layout.header.bandHeight} onChange={(event) => updateScalar("header", "bandHeight", numberValue(event.target.value, layout.header.bandHeight))} /></label>
-                <label style={{ fontSize: 12 }}>Logo height (pt)<input style={fieldStyle} type="number" min="20" max="72" step="1" value={layout.header.logoHeight} onChange={(event) => updateScalar("header", "logoHeight", numberValue(event.target.value, layout.header.logoHeight))} /></label>
-                <label style={{ fontSize: 12 }}>Table header height<input style={fieldStyle} type="number" min="10" max="30" step="1" value={layout.table.headerHeight} onChange={(event) => updateScalar("table", "headerHeight", numberValue(event.target.value, layout.table.headerHeight))} /></label>
-                <label style={{ fontSize: 12 }}>Table header text<input style={fieldStyle} type="number" min="5" max="14" step="0.5" value={layout.typography.tableHeaderSize} onChange={(event) => updateScalar("typography", "tableHeaderSize", numberValue(event.target.value, layout.typography.tableHeaderSize))} /></label>
-                <label style={{ fontSize: 12 }}>Table body text<input style={fieldStyle} type="number" min="5" max="13" step="0.5" value={layout.typography.tableBodySize} onChange={(event) => updateScalar("typography", "tableBodySize", numberValue(event.target.value, layout.typography.tableBodySize))} /></label>
-                <label style={{ fontSize: 12 }}>Cell padding<input style={fieldStyle} type="number" min="1" max="10" step="0.5" value={layout.typography.cellPadding} onChange={(event) => updateScalar("typography", "cellPadding", numberValue(event.target.value, layout.typography.cellPadding))} /></label>
-                <label style={{ fontSize: 12 }}>Border width<input style={fieldStyle} type="number" min="0" max="3" step="0.25" value={layout.table.borderWidth} onChange={(event) => updateScalar("table", "borderWidth", numberValue(event.target.value, layout.table.borderWidth))} /></label>
+            <fieldset className="vc-pdf-fieldset">
+              <legend>Page and typography</legend>
+              <div className="vc-pdf-form-grid">
+                <label className="vc-field"><span className="vc-label">Page margin (pt)</span><input className="vc-input" type="number" min="18" max="56" step="1" value={layout.page.margin} onChange={(event) => updateScalar("page", "margin", numberValue(event.target.value, layout.page.margin))} /></label>
+                <label className="vc-field"><span className="vc-label">Header band (pt)</span><input className="vc-input" type="number" min="36" max="90" step="1" value={layout.header.bandHeight} onChange={(event) => updateScalar("header", "bandHeight", numberValue(event.target.value, layout.header.bandHeight))} /></label>
+                <label className="vc-field"><span className="vc-label">Logo height (pt)</span><input className="vc-input" type="number" min="20" max="72" step="1" value={layout.header.logoHeight} onChange={(event) => updateScalar("header", "logoHeight", numberValue(event.target.value, layout.header.logoHeight))} /></label>
+                <label className="vc-field"><span className="vc-label">Table header height</span><input className="vc-input" type="number" min="10" max="30" step="1" value={layout.table.headerHeight} onChange={(event) => updateScalar("table", "headerHeight", numberValue(event.target.value, layout.table.headerHeight))} /></label>
+                <label className="vc-field"><span className="vc-label">Minimum row height</span><input className="vc-input" type="number" min="16" max="80" step="1" value={layout.table.rowMinHeight} onChange={(event) => updateScalar("table", "rowMinHeight", numberValue(event.target.value, layout.table.rowMinHeight))} /></label>
+                <label className="vc-field"><span className="vc-label">Line spacing</span><input className="vc-input" type="number" min="6" max="18" step="0.5" value={layout.typography.lineSpacing} onChange={(event) => updateScalar("typography", "lineSpacing", numberValue(event.target.value, layout.typography.lineSpacing))} /></label>
+                <label className="vc-field"><span className="vc-label">Table header text</span><input className="vc-input" type="number" min="5" max="14" step="0.5" value={layout.typography.tableHeaderSize} onChange={(event) => updateScalar("typography", "tableHeaderSize", numberValue(event.target.value, layout.typography.tableHeaderSize))} /></label>
+                <label className="vc-field"><span className="vc-label">Table body text</span><input className="vc-input" type="number" min="5" max="13" step="0.5" value={layout.typography.tableBodySize} onChange={(event) => updateScalar("typography", "tableBodySize", numberValue(event.target.value, layout.typography.tableBodySize))} /></label>
+                <label className="vc-field"><span className="vc-label">Cell padding</span><input className="vc-input" type="number" min="1" max="10" step="0.5" value={layout.typography.cellPadding} onChange={(event) => updateScalar("typography", "cellPadding", numberValue(event.target.value, layout.typography.cellPadding))} /></label>
+                <label className="vc-field"><span className="vc-label">Border width</span><input className="vc-input" type="number" min="0" max="3" step="0.25" value={layout.table.borderWidth} onChange={(event) => updateScalar("table", "borderWidth", numberValue(event.target.value, layout.table.borderWidth))} /></label>
               </div>
             </fieldset>
 
-            <fieldset style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
-              <legend style={{ fontWeight: 800, fontSize: 13, marginBottom: 8 }}>Measured table column widths</legend>
-              <div style={{ color: "#78716c", fontSize: 11, marginBottom: 10 }}>Increase a weight to give that column more horizontal space. The PDF always fits the available page width.</div>
-              {renderColumnControls(isKpr ? "measuredKpr" : "measuredStandard", measuredColumns, measuredWeights)}
+            <fieldset className="vc-pdf-fieldset">
+              <legend>Measured table column widths</legend>
+              <div className="vc-muted vc-pdf-help">Use the slider for a quick change or type an exact weight. The direct preview on the right also edits these by dragging.</div>
+              {renderColumnControls(measuredGroup, measuredColumns, measuredWeights)}
             </fieldset>
 
-            <fieldset style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
-              <legend style={{ fontWeight: 800, fontSize: 13, marginBottom: 8 }}>Unmeasured table column widths</legend>
+            <fieldset className="vc-pdf-fieldset">
+              <legend>Unmeasured table column widths</legend>
               {renderColumnControls("unmeasured", UNMEASURED_COLUMNS, layout.columns.unmeasured)}
             </fieldset>
 
-            <fieldset style={{ border: 0, padding: 0, margin: "0 0 18px" }}>
-              <legend style={{ fontWeight: 800, fontSize: 13, marginBottom: 8 }}>Sections</legend>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
+            <fieldset className="vc-pdf-fieldset">
+              <legend>Sections</legend>
+              <div className="vc-pdf-check-grid">
                 {(Object.keys(sectionLabels) as Array<keyof PdfLayout["sections"]>).map((key) => (
-                  <label key={key} style={{ display: "flex", gap: 7, alignItems: "center", fontSize: 12 }}><input type="checkbox" checked={layout.sections[key]} onChange={(event) => updateSection(key, event.target.checked)} />{sectionLabels[key]}</label>
+                  <label key={key}><input type="checkbox" checked={layout.sections[key]} onChange={(event) => updateSection(key, event.target.checked)} />{sectionLabels[key]}</label>
                 ))}
               </div>
             </fieldset>
 
-            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-              <legend style={{ fontWeight: 800, fontSize: 13, marginBottom: 8 }}>Document colors</legend>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <fieldset className="vc-pdf-fieldset vc-pdf-colors-fieldset">
+              <legend>Document colors</legend>
+              <div className="vc-pdf-color-grid">
                 {(Object.keys(layout.colors) as Array<keyof PdfLayout["colors"]>).map((key) => (
-                  <label key={key} style={{ fontSize: 11, color: "#57534e", display: "grid", gap: 4 }}>{key.replace(/([A-Z])/g, " $1")}
-                    <input type="color" value={layout.colors[key]} onChange={(event) => updateColor(key, event.target.value)} style={{ width: "100%", height: 34, padding: 2, border: "1px solid #d6d3d1", borderRadius: 7, background: "#fff" }} />
-                  </label>
+                  <label key={key} className="vc-field"><span className="vc-label">{key.replace(/([A-Z])/g, " $1")}</span><input type="color" value={layout.colors[key]} onChange={(event) => updateColor(key, event.target.value)} /></label>
                 ))}
               </div>
             </fieldset>
-          </section>
+          </div>
+        </section>
 
-          <section style={{ ...cardStyle, padding: 18, minWidth: 0 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
-              <div><h2 style={{ margin: 0, fontSize: 17 }}>Live layout preview</h2><div style={{ marginTop: 4, color: "#78716c", fontSize: 12 }}>{message}</div></div>
-              <button type="button" disabled={rendering || loading} onClick={downloadCustomizedPdf} style={{ ...fieldStyle, width: "auto", cursor: rendering ? "wait" : "pointer", background: "#166534", color: "#fff", borderColor: "#166534", fontWeight: 750 }}>{rendering ? "Rendering…" : `Download ${quoteLabel} PDF`}</button>
+        <section className="vc-card vc-pdf-preview-card">
+          <div className="vc-card-head">
+            <div className="vc-card-head-left"><Table2 size={14} color="var(--vc-accent)" /><div><div className="vc-card-title">Live layout preview</div><div className="vc-muted">{message}</div></div></div>
+            <button type="button" className="vc-btn vc-btn-primary" disabled={rendering || loading} onClick={downloadCustomizedPdf}><Download size={13} />{rendering ? "Rendering…" : "Download " + quoteLabel + " PDF"}</button>
+          </div>
+          <div className="vc-pdf-preview-toolbar">
+            <div className="vc-muted"><strong>Drag mode:</strong> the active table is editable in place.</div>
+            <div className="vc-pdf-preview-tabs" role="tablist" aria-label="Table to edit">
+              <button type="button" role="tab" aria-selected={previewMode === "measured"} className={previewMode === "measured" ? "vc-btn vc-btn-sm vc-btn-primary" : "vc-btn vc-btn-sm"} onClick={() => setPreviewMode("measured")}>Measured table</button>
+              <button type="button" role="tab" aria-selected={previewMode === "unmeasured"} className={previewMode === "unmeasured" ? "vc-btn vc-btn-sm vc-btn-primary" : "vc-btn vc-btn-sm"} onClick={() => setPreviewMode("unmeasured")}>Unmeasured table</button>
             </div>
+          </div>
 
-            <div style={{ overflowX: "auto", border: "1px solid #d6d3d1", borderRadius: 10, background: "#fafaf9", padding: 16 }}>
-              <div style={{ width: "min(100%, 760px)", minWidth: 680, margin: "0 auto", background: "#fff", border: "1px solid #e7e5e4", boxShadow: "0 10px 30px rgba(68,35,10,.08)", padding: `${layout.page.margin}px` }}>
-                <div style={{ height: Math.max(40, layout.header.bandHeight / 2), borderRadius: 5, background: layout.colors.headerBand, color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 16, marginBottom: 12 }}>Company header</div>
-                {layout.sections.customerDetails && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 1, marginBottom: 14 }}>
-                  {['Name', 'Reference', 'Address', 'Contact'].map((item) => <div key={item} style={{ border: `1px solid ${layout.colors.line}`, padding: 6, fontSize: 10 }}><strong>{item}</strong> Sample value</div>)}
-                </div>}
-                <div style={{ background: layout.colors.headerBand, color: "#fff", padding: "5px 7px", fontWeight: 800, fontSize: layout.typography.sectionSize }}>Quotation Details</div>
-                <div style={{ display: "flex", width: "100%", marginTop: 2, background: layout.colors.tableHead, border: `${layout.table.borderWidth}px solid ${layout.colors.line}` }}>
-                  {previewColumns.map((column) => <div key={column.key} style={{ flex: `${column.weight} 1 0`, minWidth: 0, padding: layout.typography.cellPadding, fontSize: layout.typography.tableHeaderSize, fontWeight: 800, borderRight: `${layout.table.borderWidth}px solid ${layout.colors.line}`, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>{column.label}</div>)}
-                </div>
-                {["Sample window description", "Sliding door with mesh", "Fixed glazing panel"].map((description, index) => <div key={description} style={{ display: "flex", width: "100%", border: `${layout.table.borderWidth}px solid ${layout.colors.line}`, borderTop: 0, background: index % 2 ? "#fffaf5" : "#fff" }}>
-                  {previewColumns.map((column, columnIndex) => <div key={column.key} style={{ flex: `${column.weight} 1 0`, minWidth: 0, minHeight: 38, padding: layout.typography.cellPadding, fontSize: layout.typography.tableBodySize, borderRight: `${layout.table.borderWidth}px solid ${layout.colors.line}`, overflow: "hidden", whiteSpace: column.key === "description" ? "normal" : "nowrap", color: column.key === "description" ? layout.colors.ink : layout.colors.muted }}>{column.key === "serial" ? index + 1 : column.key === "description" ? description : columnIndex % 2 ? "1200" : "Rs. 4,500"}</div>)}
-                </div>)}
-                <div style={{ marginTop: 14, background: layout.colors.totalsBg, borderTop: `2px solid ${layout.colors.headerBand}`, padding: 9, display: "flex", justifyContent: "space-between", fontWeight: 800 }}>Grand Total <span>Rs. 0.00</span></div>
-                {layout.sections.bankTerms && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 18 }}><div style={{ borderTop: `4px solid ${layout.colors.headerBand}`, paddingTop: 7, fontSize: 11 }}>Bank Details<br />Company Name<br />Account No<br />IFSC</div><div style={{ borderTop: `4px solid ${layout.colors.headerBand}`, paddingTop: 7, fontSize: 11 }}>Terms &amp; Conditions<br />Payment terms<br />Validity<br />Installation notes</div></div>}
-                {layout.sections.signatures && <div style={{ display: "flex", justifyContent: "space-between", marginTop: 24, fontSize: 11, fontWeight: 700 }}><span>Authorised Signature</span><span>Customer Signature</span></div>}
-              </div>
+          <div className="vc-preview vc-pdf-preview">
+            <div className="vc-pdf-sheet">
+              <div className="vc-pdf-sheet-band" style={{ minHeight: sheetHeaderHeight, background: layout.colors.headerBand }}><span>Company header</span><small>{slug}</small></div>
+              {layout.sections.customerDetails && <div className="vc-pdf-detail-grid">{["Name", "Reference", "Address", "Contact"].map((item) => <div key={item} style={{ borderColor: layout.colors.line }}><strong>{item}</strong><span>Sample value</span></div>)}</div>}
+              <div className="vc-pdf-section-band" style={{ background: layout.colors.headerBand }}>Quotation Details</div>
+              {renderDirectTable()}
+              <div className="vc-pdf-total-strip" style={{ background: layout.colors.totalsBg, borderColor: layout.colors.headerBand, color: layout.colors.ink }}><span>Grand Total</span><strong>Rs. 0.00</strong></div>
+              {layout.sections.bankTerms && <div className="vc-pdf-footer-grid"><div style={{ borderColor: layout.colors.headerBand }}>Bank Details<br /><span>Company Name · Account No · IFSC</span></div><div style={{ borderColor: layout.colors.headerBand }}>Terms &amp; Conditions<br /><span>Payment terms · Validity · Installation notes</span></div></div>}
+              {layout.sections.signatures && <div className="vc-pdf-signatures"><span>Authorised Signature</span><span>Customer Signature</span></div>}
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12, color: "#78716c", fontSize: 11 }}>
-              <span>Measured width total: {measuredTotal.toFixed(2)} weights</span><span>•</span><span>Unmeasured width total: {unmeasuredTotal.toFixed(2)} weights</span><span>•</span><span>Tenant: {slug}</span>
-            </div>
-          </section>
-        </div>
+          </div>
+          <div className="vc-pdf-preview-foot"><span><GripVertical size={13} /> Gold grips = column width</span><span><MoveHorizontal size={13} /> Horizontal grip = data-row height</span><span><MoveVertical size={13} /> Header grip = table header height</span><span>Totals: {previewMode === "measured" ? measuredTotal.toFixed(2) : unmeasuredTotal.toFixed(2)} weights</span></div>
+        </section>
       </div>
-      <style>{`@media (max-width: 980px) { main > div > div { grid-template-columns: 1fr !important; } }`}</style>
-    </main>
+    </div>
   );
 }

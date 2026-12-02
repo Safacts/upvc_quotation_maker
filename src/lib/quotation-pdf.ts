@@ -534,7 +534,7 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
         else wrapped.push(line);
       }
       const lineCount = Math.max(1, wrapped.length);
-      const rowHeight = Math.max(16, lineCount * layout.typography.lineSpacing + layout.typography.cellPadding * 1.625);
+      const rowHeight = Math.max(layout.table.rowMinHeight, lineCount * layout.typography.lineSpacing + layout.typography.cellPadding * 1.625);
       return { rowHeight, wrappedDescLines: wrapped };
     };
 
@@ -664,7 +664,7 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
         else descLines.push(line);
       }
       const numLines = Math.max(1, descLines.length);
-      const rowHeight = Math.max(16, numLines * layout.typography.lineSpacing + layout.typography.cellPadding * 1.5);
+      const rowHeight = Math.max(layout.table.rowMinHeight, numLines * layout.typography.lineSpacing + layout.typography.cellPadding * 1.5);
       if (y - rowHeight < 100) {
         page = doc.addPage(A4);
         y = H - M - 10;

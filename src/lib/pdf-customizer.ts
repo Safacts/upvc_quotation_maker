@@ -84,6 +84,8 @@ export interface PdfLayout {
   table: {
     borderWidth: number;
     headerHeight: number;
+    /** Minimum data-row height in points; wrapping can still make a row taller. */
+    rowMinHeight: number;
   };
   columns: {
     measuredStandard: Record<StandardMeasuredColumn, number>;
@@ -138,7 +140,7 @@ export const DEFAULT_PDF_LAYOUT: PdfLayout = {
     cellPadding: 4,
     lineSpacing: 9.5,
   },
-  table: { borderWidth: 0.5, headerHeight: 16 },
+  table: { borderWidth: 0.5, headerHeight: 16, rowMinHeight: 16 },
   columns: {
     measuredStandard: { ...DEFAULT_STANDARD_WEIGHTS },
     measuredKpr: { ...DEFAULT_KPR_WEIGHTS },
@@ -219,6 +221,7 @@ export function normalizePdfLayout(value: unknown): PdfLayout {
     table: {
       borderWidth: finiteNumber(table.borderWidth, DEFAULT_PDF_LAYOUT.table.borderWidth, 0, 3),
       headerHeight: finiteNumber(table.headerHeight, DEFAULT_PDF_LAYOUT.table.headerHeight, 10, 30),
+      rowMinHeight: finiteNumber(table.rowMinHeight, DEFAULT_PDF_LAYOUT.table.rowMinHeight, 16, 80),
     },
     columns: {
       measuredStandard: normalizeWeights(columns.measuredStandard, DEFAULT_STANDARD_WEIGHTS),
