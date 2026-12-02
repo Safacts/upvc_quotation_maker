@@ -44,17 +44,25 @@ function AutoExpandingTextarea({
 }) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const lastHeightRef = useRef<string>("");
+
   const adjustHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
     if (autoExpand) {
       el.style.height = "auto";
-      const scrollH = el.scrollHeight;
-      el.style.height = `${Math.max(32, scrollH)}px`;
-      el.style.overflowY = "hidden";
+      const next = `${Math.max(32, el.scrollHeight)}px`;
+      if (lastHeightRef.current !== next) {
+        lastHeightRef.current = next;
+      }
+      el.style.height = next;
+      if (el.style.overflowY !== "hidden") el.style.overflowY = "hidden";
     } else {
-      el.style.height = "32px";
-      el.style.overflowY = "auto";
+      if (lastHeightRef.current !== "32px") {
+        lastHeightRef.current = "32px";
+        el.style.height = "32px";
+      }
+      if (el.style.overflowY !== "auto") el.style.overflowY = "auto";
     }
   }, [autoExpand]);
 
@@ -74,10 +82,7 @@ function AutoExpandingTextarea({
           : { resize: "vertical", minHeight: "32px" }
       }
       onFocus={onFocus}
-      onChange={(e) => {
-        onChange?.(e);
-        adjustHeight();
-      }}
+      onChange={onChange}
       onKeyDown={onKeyDown}
       {...props}
     />
@@ -474,11 +479,25 @@ export default function QuotationEditor({
   );
 
   // ---- Shared validation & payload builder --------------------------------
+  const hasMeaningfulContent = useMemo(
+    () =>
+      Boolean(
+        header.customer_name.trim() ||
+          header.contact_no.trim() ||
+          header.email.trim() ||
+          header.address.trim() ||
+          header.reference.trim() ||
+          measured.some((m) => m.code || m.description || m.width || m.height || m.rate) ||
+          unmeasured.some((u) => u.description || u.rate),
+      ),
+    [header.customer_name, header.contact_no, header.email, header.address, header.reference, measured, unmeasured],
+  );
+
   const validateForm = useCallback(
     (strictContact = false) => {
       const errors: Record<string, string> = {};
-      if (!header.customer_name.trim()) {
-        errors.customer_name = "Customer name is required";
+      if (!hasMeaningfulContent) {
+        errors.customer_name = "Enter customer name or at least one item";
       }
       const emailErr = validateEmail(header.email);
       if (emailErr) {
@@ -513,9 +532,9 @@ export default function QuotationEditor({
       for (let i = 0; i < measured.length; i++) {
         const m = measured[i];
         if (m.code || m.description || m.width || m.height || m.rate) {
-          if (m.description.trim().length > 4000) {
-            errors[`measured_items.${i}.description`] = "Must be 4000 characters or fewer";
-            errors.measured = `Row ${i + 1}: Description must be 4000 characters or fewer`;
+          if (m.description.trim().length > 10000) {
+            errors[`measured_items.${i}.description`] = "Must be 10000 characters or fewer";
+            errors.measured = `Row ${i + 1}: Description must be 10000 characters or fewer`;
             break;
           }
           const w = Number(m.width);
@@ -548,9 +567,9 @@ export default function QuotationEditor({
       for (let i = 0; i < unmeasured.length; i++) {
         const u = unmeasured[i];
         if (u.description || u.rate) {
-          if (u.description.trim().length > 4000) {
-            errors[`unmeasured_items.${i}.description`] = "Must be 4000 characters or fewer";
-            errors.unmeasured = `Other item ${i + 1}: Description must be 4000 characters or fewer`;
+          if (u.description.trim().length > 10000) {
+            errors[`unmeasured_items.${i}.description`] = "Must be 10000 characters or fewer";
+            errors.unmeasured = `Other item ${i + 1}: Description must be 10000 characters or fewer`;
             break;
           }
           const r = Number(u.rate);
@@ -570,7 +589,7 @@ export default function QuotationEditor({
 
       return errors;
     },
-    [header, measured, unmeasured],
+    [hasMeaningfulContent, header, measured, unmeasured],
   );
 
   const buildPayload = useCallback(
@@ -600,8 +619,8 @@ export default function QuotationEditor({
   );
 
   const persistToServer = useCallback(
-    async (mode: "manual" | "auto") => {
-      if (saveInFlight.current) return;
+    async (mode: "manual" | "auto"): Promise<string | null> => {
+      if (saveInFlight.current) return null;
       const errors = validateForm(false);
       if (Object.keys(errors).length > 0) {
         setFieldErrors(errors);
@@ -611,7 +630,7 @@ export default function QuotationEditor({
         } else {
           setSaveError(`Auto-save paused: ${firstError}. Your changes are still on this screen.`);
         }
-        return;
+        return null;
       }
 
       if (mode === "manual") setFieldErrors({});
@@ -673,7 +692,7 @@ export default function QuotationEditor({
                 : "Auto-save paused. Your changes are still on this screen. Choose Retry Save.",
             );
           }
-          return;
+          return null;
         }
 
         setFieldErrors({});
@@ -693,6 +712,7 @@ export default function QuotationEditor({
           toast(hasNewerEdits ? "Earlier changes saved. Saving your latest edits next." : "Saved", "ok");
         }
 
+        const resolvedId = (isNew ? data?.id : savedId) || null;
         if (isNew && data?.id) {
           setSavedId(data.id);
           if (data.quote_no && !header.quote_no.trim()) {
@@ -705,6 +725,7 @@ export default function QuotationEditor({
             } catch {}
           }
         }
+        return resolvedId;
       } catch {
         if (mode === "manual") {
           setSaveError("Could not confirm the save. Keep this page open and choose Retry Save when connected.");
@@ -712,6 +733,7 @@ export default function QuotationEditor({
         } else {
           setSaveError("Auto-save paused. Keep this page open and choose Retry Save when connected.");
         }
+        return null;
       } finally {
         saveInFlight.current = false;
         setSaving(false);
@@ -730,13 +752,12 @@ export default function QuotationEditor({
   // ---- Zero-loss Auto-save (new AND existing drafts, debounced 1.5s) ------
   useEffect(() => {
     if (!dirty || saving || saveError) return;
-    // Wait until customer name is entered before creating a DB row; localStorage already protects edits.
-    if (!header.customer_name.trim()) return;
+    if (!hasMeaningfulContent) return;
     const t = setTimeout(() => {
       void persistToServer("auto");
     }, 1500);
     return () => clearTimeout(t);
-  }, [dirty, saving, saveError, header, measured, unmeasured, persistToServer]);
+  }, [dirty, saving, saveError, hasMeaningfulContent, header, measured, unmeasured, persistToServer]);
 
   const goBack = useCallback(() => {
     // Esc is Tally's Ctrl+Q (quit without saving) — but silently discarding a
@@ -836,16 +857,20 @@ export default function QuotationEditor({
   }, [openQuickCreate, header.customer_name, markDirty]);
 
   // ---- PDF download --------------------------------------------------------
-  // Downloads the customer-facing PDF directly. The route re-reads the stored row, so the
-  // download always reflects the last saved state — never the unsaved draft.
+  // Auto-saves any pending changes first so clicking PDF immediately after
+  // typing never nags the user to "save first".
   const downloadPdf = useCallback(async (includeCadOverride?: boolean) => {
-    if (dirty || saveInFlight.current) {
-      toast("Save your latest changes before downloading the PDF.", "info");
+    if (saveInFlight.current) {
+      toast("Saving in progress — try downloading in a moment.", "info");
       return;
     }
-    if (!savedId) {
-      toast("Save the quotation first to generate a PDF", "info");
-      return;
+    let targetId = savedId;
+    if (dirty || !targetId) {
+      targetId = await persistToServer("auto");
+      if (!targetId) {
+        toast("Save failed — please check highlighted details before downloading PDF.", "err");
+        return;
+      }
     }
     const cadFlag = includeCadOverride !== undefined ? includeCadOverride : includeCadInPdf;
     setDownloadingPdf(true);
@@ -854,7 +879,7 @@ export default function QuotationEditor({
       if (clientId) params.set("client_id", clientId);
       params.set("cad", cadFlag ? "1" : "0");
 
-      const res = await fetch(`/api/console/quotations/${savedId}/pdf?${params.toString()}`, {
+      const res = await fetch(`/api/console/quotations/${targetId}/pdf?${params.toString()}`, {
         credentials: "same-origin",
       });
       if (!res.ok) {
@@ -870,7 +895,7 @@ export default function QuotationEditor({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      const cleanQuoteNo = (header.quote_no || savedId).replace(/[^A-Za-z0-9._-]/g, "_");
+      const cleanQuoteNo = (header.quote_no || targetId).replace(/[^A-Za-z0-9._-]/g, "_");
       a.download = `quotation_${cleanQuoteNo}${cadFlag ? "" : "_no_cad"}.pdf`;
       document.body.appendChild(a);
       a.click();
@@ -882,19 +907,14 @@ export default function QuotationEditor({
     } finally {
       setDownloadingPdf(false);
     }
-  }, [dirty, savedId, clientId, includeCadInPdf, header.quote_no, toast]);
+  }, [dirty, savedId, persistToServer, clientId, includeCadInPdf, header.quote_no, toast]);
 
   // ---- Email the quotation -------------------------------------------------
-  // Sends the customer-facing PDF as an attachment via /api/send_email. The
-  // quotation's own `email` field is used as the default recipient.
+  // Sends the customer-facing PDF as an attachment via /api/send_email.
   const emailQuote = useCallback(async () => {
     if (emailInFlight.current) return;
-    if (dirty || saveInFlight.current) {
-      toast("Save your latest changes before emailing the quotation.", "info");
-      return;
-    }
-    if (!savedId) {
-      toast("Save the quotation before emailing", "info");
+    if (saveInFlight.current) {
+      toast("Saving in progress — try emailing in a moment.", "info");
       return;
     }
     const to = header.email.trim();
@@ -902,13 +922,21 @@ export default function QuotationEditor({
       toast("Add a customer email first", "info");
       return;
     }
+    let targetId = savedId;
+    if (dirty || !targetId) {
+      targetId = await persistToServer("auto");
+      if (!targetId) {
+        toast("Save failed — please check highlighted details before emailing.", "err");
+        return;
+      }
+    }
     emailInFlight.current = true;
     setSendingEmail(true);
     try {
       const params = new URLSearchParams();
       if (clientId) params.set("client_id", clientId);
       params.set("cad", includeCadInPdf ? "1" : "0");
-      const pdfRes = await fetch(`/api/console/quotations/${savedId}/pdf?${params.toString()}`, {
+      const pdfRes = await fetch(`/api/console/quotations/${targetId}/pdf?${params.toString()}`, {
         credentials: "same-origin",
       });
       if (!pdfRes.ok) {
@@ -939,7 +967,7 @@ export default function QuotationEditor({
             `<p>Regards,<br/>${companyName}</p>`,
           attachments: [
             {
-              filename: `quotation_${header.quote_no || savedId}.pdf`,
+              filename: `quotation_${header.quote_no || targetId}.pdf`,
               content: b64,
             },
           ],
@@ -957,18 +985,26 @@ export default function QuotationEditor({
       emailInFlight.current = false;
       setSendingEmail(false);
     }
-  }, [dirty, savedId, slug, clientId, header.email, header.quote_no, header.customer_name, companyName, toast]);
+  }, [dirty, savedId, persistToServer, slug, clientId, includeCadInPdf, header.email, header.quote_no, header.customer_name, companyName, toast]);
 
   // ---- Share link & WhatsApp ----------------------------------------------
   const [sharing, setSharing] = useState(false);
   const shareQuote = useCallback(async (openWhatsApp = false) => {
-    if (!savedId) {
-      toast("Save the quotation first to generate a share link", "info");
+    if (saveInFlight.current) {
+      toast("Saving in progress — try sharing in a moment.", "info");
       return;
+    }
+    let targetId = savedId;
+    if (dirty || !targetId) {
+      targetId = await persistToServer("auto");
+      if (!targetId) {
+        toast("Save failed — please check highlighted details before sharing.", "err");
+        return;
+      }
     }
     setSharing(true);
     try {
-      const res = await fetch(`/api/quotation/${savedId}/token`, {
+      const res = await fetch(`/api/quotation/${targetId}/token`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-client-id": clientId },
         body: JSON.stringify({ client_id: clientId }),
@@ -979,7 +1015,7 @@ export default function QuotationEditor({
         return;
       }
       const cadParam = includeCadInPdf ? "" : "&cad=0";
-      const shareUrl = `${window.location.origin}/quote/${savedId}?token=${data.token}${cadParam}`;
+      const shareUrl = `${window.location.origin}/quote/${targetId}?token=${data.token}${cadParam}`;
       if (typeof navigator !== "undefined" && navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
       }
@@ -999,7 +1035,7 @@ export default function QuotationEditor({
     } finally {
       setSharing(false);
     }
-  }, [savedId, clientId, includeCadInPdf, header.quote_no, header.customer_name, header.contact_no, companyName, toast]);
+  }, [savedId, dirty, persistToServer, clientId, includeCadInPdf, header.quote_no, header.customer_name, header.contact_no, companyName, toast]);
 
   // ---- Wire into the shell's global key map -------------------------------
   useConsoleAction("save", save);

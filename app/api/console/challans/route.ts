@@ -37,17 +37,18 @@ export async function GET(request: NextRequest) {
       Math.max(1, Math.floor(Number(url.searchParams.get("page_size")) || 50)),
     );
 
-    const totalCount = await supaCount("delivery_challans", {
-      client_id: "eq." + gate.clientId,
-    });
-
-    const rows = await supaGet("delivery_challans", {
-      client_id: "eq." + gate.clientId,
-      select: "id,challan_number,quotation_id,customer_name,delivery_address,vehicle_number,driver_name,driver_phone,items_summary,total_units,status,dispatch_date,created_at",
-      order: "created_at.desc",
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("delivery_challans", {
+        client_id: "eq." + gate.clientId,
+      }),
+      supaGet("delivery_challans", {
+        client_id: "eq." + gate.clientId,
+        select: "id,challan_number,quotation_id,customer_name,delivery_address,vehicle_number,driver_name,driver_phone,items_summary,total_units,status,dispatch_date,created_at",
+        order: "created_at.desc",
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+    ]);
 
     return consoleJson({
       rows: Array.isArray(rows) ? rows : [],

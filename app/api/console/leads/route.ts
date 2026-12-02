@@ -99,20 +99,21 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const totalCount = await supaCount("leads", {
-      client_id: "eq." + clientId,
-      ...filters,
-    });
-
     const offset = (page - 1) * page_size;
-    const rows = await supaGet("leads", {
-      client_id: "eq." + clientId,
-      ...filters,
-      select: LEAD_SELECT,
-      order: "created_at.desc,id.desc",
-      limit: page_size,
-      offset,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("leads", {
+        client_id: "eq." + clientId,
+        ...filters,
+      }),
+      supaGet("leads", {
+        client_id: "eq." + clientId,
+        ...filters,
+        select: LEAD_SELECT,
+        order: "created_at.desc,id.desc",
+        limit: page_size,
+        offset,
+      }),
+    ]);
 
     const leadIds = (Array.isArray(rows) ? rows : []).map((r: any) => r.id);
     let activityCounts: Record<string, number> = {};

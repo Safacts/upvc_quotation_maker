@@ -333,7 +333,7 @@ export function generateWindowElevationSvg({
 /**
  * Interactive React component for instant 2D CAD elevation diagrams.
  */
-export const WindowElevationSvg: React.FC<WindowElevationOptions> = (props) => {
+export const WindowElevationSvg: React.FC<WindowElevationOptions> = React.memo((props) => {
   const svg = React.useMemo(() => generateWindowElevationSvg(props), [
     props.widthMm,
     props.heightMm,
@@ -350,4 +350,5 @@ export const WindowElevationSvg: React.FC<WindowElevationOptions> = (props) => {
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
-};
+});
+WindowElevationSvg.displayName = "WindowElevationSvg";
