@@ -156,4 +156,21 @@ describe("quotation save and delivery feedback", () => {
     await act(async () => {});
     expect(screen.getAllByText(/Must be 4000 characters or fewer/).length).toBeGreaterThanOrEqual(1);
   });
+
+  it("does not reserve a quote_no on /new mount and fills it from first POST autosave", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ id: "new-quote-100", quote_no: "KPRUPVC-02122026-0466" }),
+    } as Response);
+    render(<QuotationEditor quotationId={null} companyName="Test Shop" initial={{
+      header: blankHeader(),
+      measured: [], unmeasured: [],
+    }} />);
+    expect(fetch).not.toHaveBeenCalled();
+    edit("First Save Number Mint");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/console/quotations");
+    expect((screen.getByPlaceholderText("Auto on save / manual") as HTMLInputElement).value).toBe("KPRUPVC-02122026-0466");
+  });
 });

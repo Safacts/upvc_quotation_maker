@@ -150,7 +150,7 @@ export function LivePreview({
             <div>
               <div className="vc-pv-title">Quotation</div>
               <div className="vc-pv-meta" style={{ textAlign: "right" }}>
-                {view.header.quote_no || "— no number —"}
+                {view.header.quote_no || "Auto on save"}
               </div>
               <div className="vc-pv-meta" style={{ textAlign: "right" }}>
                 {formatDate(view.header.date)}
