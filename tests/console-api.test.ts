@@ -525,7 +525,7 @@ describe("/api/console/quotations/[id] — ownership on a path-supplied id", () 
 
   it("rejects backward status transition sent -> draft with 409 and current_status", async () => {
     currentSession = customerA;
-    fixtures.quotations = [{ id: "q1", client_id: TENANT_A, status: "sent" }];
+    fixtures.quotations = [{ id: "q1", client_id: TENANT_A, status: "sent", sync_version: 3 }];
     const { PATCH } = await import("@/../app/api/console/quotations/[id]/route");
     const res = await PATCH(
       await nextReq(
@@ -539,6 +539,22 @@ describe("/api/console/quotations/[id] — ownership on a path-supplied id", () 
     expect(body.current_status).toBe("sent");
     expect(calls.some((c) => c.op === "delete")).toBe(false);
     expect(calls.some((c) => c.op === "patch")).toBe(false);
+  });
+
+  it("increments sync_version on PATCH so offline Flutter clients detect console edits", async () => {
+    currentSession = customerA;
+    fixtures.quotations = [{ id: "q1", client_id: TENANT_A, status: "draft", sync_version: 4 }];
+    const { PATCH } = await import("@/../app/api/console/quotations/[id]/route");
+    const res = await PATCH(
+      await nextReq(
+        "http://x/api/console/quotations/q1",
+        jsonInit({ customer_name: "Ravi", status: "draft", measured_items: [] }, "PATCH"),
+      ),
+      params("q1"),
+    );
+    expect(res.status).toBe(200);
+    const patchCall = calls.find((c) => c.op === "patch" && c.table === "quotations");
+    expect(patchCall?.body?.sync_version).toBe(5);
   });
 });
 

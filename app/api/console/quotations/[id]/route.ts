@@ -31,11 +31,11 @@ export const dynamic = "force-dynamic";
  * forbidden row must be indistinguishable from outside.
  */
 
-/** Load the row's true owner and status. Returns null when the id does not exist at all. */
-async function loadOwner(id: string): Promise<{ id: string; client_id: string; status?: string | null } | null> {
+/** Load the row's true owner, status, and sync_version. Returns null when the id does not exist at all. */
+async function loadOwner(id: string): Promise<{ id: string; client_id: string; status?: string | null; sync_version?: number | null } | null> {
   const rows = await supaGet("quotations", {
     id: "eq." + id,
-    select: "id,client_id,status",
+    select: "id,client_id,status,sync_version",
     limit: 1,
   });
   if (!Array.isArray(rows) || rows.length === 0) return null;
@@ -285,6 +285,7 @@ export async function PATCH(
           gst_percentage: data.gst_percentage,
           is_interstate: data.is_interstate ?? false,
           customer_id: data.customer_id,
+          sync_version: (Number(owner.sync_version) || 1) + 1,
         },
       );
     } catch (patchErr) {

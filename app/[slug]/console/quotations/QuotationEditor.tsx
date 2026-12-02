@@ -307,33 +307,11 @@ export default function QuotationEditor({
   // "Save" — the in-app prompt is the good path.
   useUnsavedChangesWarning(dirty);
 
-  // ---- Auto-fill a draft quote number for new quotations -----------------
-  // Only fires when the field is blank AND this is a new (unsaved) quotation.
-  // The number is a DRAFT — it is not reserved, and the user can edit or clear
-  // it before saving. Skipped entirely when editing an existing quotation.
-  useEffect(() => {
-    if (quotationId !== null) return;
-    if (header.quote_no.trim()) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/console/quotations/number", {
-          credentials: "same-origin",
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (cancelled) return;
-        if (data?.quote_no) {
-          setHeader((h) => (h.quote_no ? h : { ...h, quote_no: data.quote_no }));
-        }
-      } catch {
-        // Non-fatal: blank field means the user types one.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [quotationId, header.quote_no]);
+  // ---- Quote number assignment -------------------------------------------
+  // Console is online-only: do NOT burn a sequence number from
+  // `quotation_counters` just by opening /new. When `quote_no` is left blank,
+  // `POST /api/console/quotations` mints the next sequence number atomically on
+  // the first save and fills it back into the editor.
 
   const markDirty = useCallback(() => {
     editRevision.current += 1;
@@ -1371,7 +1349,7 @@ export default function QuotationEditor({
                 className={"vc-input" + (fieldErrors.quote_no ? " vc-invalid" : "")}
                 value={header.quote_no}
                 onChange={(e) => setHeaderField("quote_no", e.target.value)}
-                placeholder="Auto / manual"
+                placeholder="Auto on save / manual"
               />
               {fieldErrors.quote_no && (
                 <span className="vc-err">{fieldErrors.quote_no}</span>
