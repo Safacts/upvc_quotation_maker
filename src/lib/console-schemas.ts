@@ -105,7 +105,7 @@ export const quotationStatusSchema = z
 export const measuredItemSchema = z.object({
   id: text(64).optional(),
   code: text(64),
-  description: text(4000),
+  description: text(10000),
   glass: text(200),
   width: numberish(0).refine((n) => n >= 0, { message: "Width cannot be negative" }),
   height: numberish(0).refine((n) => n >= 0, { message: "Height cannot be negative" }),
@@ -123,7 +123,7 @@ export type MeasuredItemParsed = z.output<typeof measuredItemSchema>;
 /** An unmeasured (per-unit-priced) line: hardware, mesh, labour, etc. */
 export const unmeasuredItemSchema = z.object({
   id: text(64).optional(),
-  description: text(4000),
+  description: text(10000),
   units: numberish(1).refine((n) => n >= 0, { message: "Units cannot be negative" }),
   rate: numberish(0).refine((n) => n >= 0, { message: "Rate cannot be negative" }),
 });
@@ -149,7 +149,7 @@ export const quotationWriteSchema = z.object({
   // printed on the PDF. It is deliberately NOT replaced by a join on
   // `customer_id` — if a customer later changes their phone number, last year's
   // quotation must still show the number that was actually on it.
-  customer_name: requiredText(200, "Customer name"),
+  customer_name: text(200),
   contact_no: text(40),
   email: text(200),
   address: text(1000),
@@ -186,6 +186,22 @@ export const quotationWriteSchema = z.object({
     ),
   measured_items: z.array(measuredItemSchema).max(MAX_MEASURED_ITEMS).default([]),
   unmeasured_items: z.array(unmeasuredItemSchema).max(MAX_UNMEASURED_ITEMS).default([]),
+}).superRefine((val, ctx) => {
+  const hasAnyContent =
+    val.customer_name.length > 0 ||
+    val.contact_no.length > 0 ||
+    val.email.length > 0 ||
+    val.address.length > 0 ||
+    val.reference.length > 0 ||
+    val.measured_items.length > 0 ||
+    val.unmeasured_items.length > 0;
+  if (!hasAnyContent) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["customer_name"],
+      message: "Customer name is required",
+    });
+  }
 });
 export type QuotationWriteInput = z.input<typeof quotationWriteSchema>;
 export type QuotationWriteParsed = z.output<typeof quotationWriteSchema>;

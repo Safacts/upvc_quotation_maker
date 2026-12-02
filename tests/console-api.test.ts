@@ -380,6 +380,17 @@ describe("POST /api/console/quotations — create", () => {
       ),
     );
     expect(res2.status).toBe(201);
+
+    const res3 = await POST(
+      await nextReq(
+        "http://x/api/console/quotations",
+        jsonInit({
+          customer_name: "",
+          measured_items: [{ width: 0, height: 0, units: 1, rate: 0, description: "Item without customer name" }],
+        }),
+      ),
+    );
+    expect(res3.status).toBe(201);
   });
 });
 
