@@ -497,14 +497,23 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
       }
       text(str, x + layout.typography.cellPadding + labelW + 6, y - 12.5, { size: 8.5 });
     };
-    const colW = contentW / 4;
-    detailCell("Name", data.customerName, M, colW);
-    detailCell("Reference", data.reference, M + colW, colW);
-    detailCell("Address", data.address, M + colW * 2, colW);
-    detailCell("Contact No", data.contactNo, M + colW * 3, colW);
+    const detailWeights = Object.values(layout.columns.customerDetails);
+    const detailTotal = detailWeights.reduce((sum, value) => sum + value, 0) || 1;
+    const detailWidths = detailWeights.map((weight) => (weight / detailTotal) * contentW);
+    const detailValues = [
+      ["Name", data.customerName],
+      ["Reference", data.reference],
+      ["Address", data.address],
+      ["Contact No", data.contactNo],
+    ] as const;
+    let detailX = M;
+    detailValues.forEach(([label, value], index) => {
+      detailCell(label, value, detailX, detailWidths[index]);
+      detailX += detailWidths[index];
+    });
     y -= 20;
     if (data.supplierCompany) {
-      detailCell("Supplier Company", data.supplierCompany, M, colW * 2);
+      detailCell("Supplier Company", data.supplierCompany, M, detailWidths[0] + detailWidths[1]);
       y -= 20;
     }
   }
@@ -702,52 +711,56 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
 
   // ---- Totals table (full-width, matches Flutter _buildTotalsTable) ----
   if (y < 150) { page = doc.addPage(A4); y = H - M - 10; }
+  const totalWeights = Object.values(layout.columns.totals);
+  const totalWeight = totalWeights.reduce((sum, value) => sum + value, 0) || 1;
+  const totalWidths = totalWeights.map((weight) => (weight / totalWeight) * contentW);
+  const drawTotalsRow = (leftLabel: string, leftValue: string, rightLabel: string, rightValue: string) => {
+    page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
+    const starts = [M, M + totalWidths[0], M + totalWidths[0] + totalWidths[1], M + totalWidths[0] + totalWidths[1] + totalWidths[2]];
+    if (leftLabel) text(leftLabel, starts[0] + 6, y - 12.5, { size: 10, font: bold });
+    if (leftValue) text(leftValue, starts[1] + 6, y - 12.5, { size: 10 });
+    if (rightLabel) text(rightLabel, starts[2] + 6, y - 12.5, { size: 10, font: bold });
+    if (rightValue) rightText(rightValue, M + contentW - 6, y - 12.5, { size: 10, font: rightLabel === "Grand Total" || rightLabel === "Remaining Balance" ? bold : reg });
+    let x = M;
+    for (const width of totalWidths) {
+      page.drawRectangle({ x, y: y - 18, width, height: 18, borderColor: C.line, borderWidth: layout.table.borderWidth });
+      x += width;
+    }
+  };
   // Row 1: Total SFT + value | Subtotal + value
-  page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-  text("Total SFT", M + 6, y - 12.5, { size: 10, font: bold });
-  text(fmtSft(data.totals.totalSqft), M + contentW / 2 + 6, y - 12.5, { size: 10 });
-  rightText("Subtotal", M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-  rightText(fmtMoney(data.totals.subtotal), M + contentW - 6, y - 12.5, { size: 10 });
+  drawTotalsRow("Total SFT", fmtSft(data.totals.totalSqft), "Subtotal", fmtMoney(data.totals.subtotal));
   y -= 18;
   // Row 2: Transport + value | tax split (if applicable). Inter-state renders
   // a single IGST line; intra-state renders CGST + SGST (paisa-exact).
-  page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-  text("Transport", M + 6, y - 12.5, { size: 10, font: bold });
-  text(fmtMoney(data.totals.transport), M + contentW / 2 + 6, y - 12.5, { size: 10 });
+  let taxLabel = "";
+  let taxValue = "";
   if (data.totals.gstPercentage > 0) {
     const split = gstSplitDisplay(data.totals.gstAmount, data.isInterstate === true);
     const halfRate = (data.totals.gstPercentage / 2).toFixed(1);
     if (data.isInterstate === true) {
-      rightText(`IGST @ ${data.totals.gstPercentage}%`, M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-      rightText(fmtMoney(split.igst), M + contentW - 6, y - 12.5, { size: 10 });
+      taxLabel = `IGST @ ${data.totals.gstPercentage}%`;
+      taxValue = fmtMoney(split.igst);
     } else {
-      rightText(`CGST @ ${halfRate}%`, M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-      rightText(fmtMoney(split.cgst), M + contentW - 6, y - 12.5, { size: 10 });
+      taxLabel = `CGST @ ${halfRate}%`;
+      taxValue = fmtMoney(split.cgst);
     }
   }
+  drawTotalsRow("Transport", fmtMoney(data.totals.transport), taxLabel, taxValue);
   y -= 18;
   if (data.totals.gstPercentage > 0 && data.isInterstate !== true) {
     const split = gstSplitDisplay(data.totals.gstAmount, false);
     const halfRate = (data.totals.gstPercentage / 2).toFixed(1);
     if (y < 150) { page = doc.addPage(A4); y = H - M - 10; }
-    page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-    rightText(`SGST @ ${halfRate}%`, M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-    rightText(fmtMoney(split.sgst), M + contentW - 6, y - 12.5, { size: 10 });
+    drawTotalsRow("", "", `SGST @ ${halfRate}%`, fmtMoney(split.sgst));
     y -= 18;
   }
   // Row 3: empty | empty | Grand Total + value
-  page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-  rightText("Grand Total", M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-  rightText(fmtMoney(data.totals.grandTotal), M + contentW - 6, y - 12.5, { size: 10, font: bold });
+  drawTotalsRow("", "", "Grand Total", fmtMoney(data.totals.grandTotal));
   y -= 18;
 
   // Row 3b: Advance Paid and Remaining Amount (if advance is recorded)
   if (data.totals.advancePaid > 0) {
-    page.drawRectangle({ x: M, y: y - 18, width: contentW, height: 18, color: C.totalsBg });
-    text("Advance Paid", M + 6, y - 12.5, { size: 10, font: bold });
-    text(`- ${fmtMoney(data.totals.advancePaid)}`, M + contentW / 2 + 6, y - 12.5, { size: 10 });
-    rightText("Remaining Balance", M + contentW * 3 / 4, y - 12.5, { size: 10, font: bold });
-    rightText(fmtMoney(data.totals.balanceDue), M + contentW - 6, y - 12.5, { size: 10, font: bold });
+    drawTotalsRow("Advance Paid", `- ${fmtMoney(data.totals.advancePaid)}`, "Remaining Balance", fmtMoney(data.totals.balanceDue));
     y -= 18;
   }
 
@@ -761,12 +774,15 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
   // ---- Bank Details + Terms (220 pt look-ahead guard against footer collision) ----
   if (layout.sections.bankTerms) {
     if (y < 220) { page = doc.addPage(A4); y = H - M - 10; }
-    const halfW = (contentW - 12) / 2;
-    page.drawRectangle({ x: M, y: y - 18, width: halfW, height: 18, color: C.headerBand });
+    const bankWeights = Object.values(layout.columns.bankTerms);
+    const bankWeightTotal = bankWeights.reduce((sum, value) => sum + value, 0) || 1;
+    const bankW = (contentW - 12) * (bankWeights[0] / bankWeightTotal);
+    const termsW = (contentW - 12) * (bankWeights[1] / bankWeightTotal);
+    page.drawRectangle({ x: M, y: y - 18, width: bankW, height: 18, color: C.headerBand });
     text("Bank Details", M + 6, y - 12.5, { size: 10, font: bold, color: C.white });
 
-    page.drawRectangle({ x: M + halfW + 12, y: y - 18, width: halfW, height: 18, color: C.headerBand });
-    text("Terms & Conditions", M + halfW + 18, y - 12.5, { size: 10, font: bold, color: C.white });
+    page.drawRectangle({ x: M + bankW + 12, y: y - 18, width: termsW, height: 18, color: C.headerBand });
+    text("Terms & Conditions", M + bankW + 18, y - 12.5, { size: 10, font: bold, color: C.white });
     y -= 22;
 
     const bankLines = [
@@ -783,8 +799,8 @@ export async function buildQuotationPdf(data: QuotationPdfData): Promise<Uint8Ar
 
     let ty = y;
     for (const t of data.termsAndConditions.slice(0, 8)) {
-      for (const ln of wrap(t, reg, 7.5, halfW - 4)) {
-        text(ln, M + halfW + 12, ty - 10, { size: 7.5 });
+      for (const ln of wrap(t, reg, 7.5, termsW - 4)) {
+        text(ln, M + bankW + 12, ty - 10, { size: 7.5 });
         ty -= 11;
       }
     }

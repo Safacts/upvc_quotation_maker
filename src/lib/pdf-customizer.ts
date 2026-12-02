@@ -43,9 +43,17 @@ export const UNMEASURED_COLUMNS = [
   "total",
 ] as const;
 
+/** Non-line-item columns use the same bounded weight model as the tables. */
+export const CUSTOMER_DETAIL_COLUMNS = ["name", "reference", "address", "contact"] as const;
+export const BANK_TERMS_COLUMNS = ["bank", "terms"] as const;
+export const TOTAL_COLUMNS = ["leftLabel", "leftValue", "rightLabel", "rightValue"] as const;
+
 export type StandardMeasuredColumn = (typeof STANDARD_MEASURED_COLUMNS)[number];
 export type KprMeasuredColumn = (typeof KPR_MEASURED_COLUMNS)[number];
 export type UnmeasuredColumn = (typeof UNMEASURED_COLUMNS)[number];
+export type CustomerDetailColumn = (typeof CUSTOMER_DETAIL_COLUMNS)[number];
+export type BankTermsColumn = (typeof BANK_TERMS_COLUMNS)[number];
+export type TotalColumn = (typeof TOTAL_COLUMNS)[number];
 
 export interface PdfLayoutSections {
   customerDetails: boolean;
@@ -91,6 +99,9 @@ export interface PdfLayout {
     measuredStandard: Record<StandardMeasuredColumn, number>;
     measuredKpr: Record<KprMeasuredColumn, number>;
     unmeasured: Record<UnmeasuredColumn, number>;
+    customerDetails: Record<CustomerDetailColumn, number>;
+    bankTerms: Record<BankTermsColumn, number>;
+    totals: Record<TotalColumn, number>;
   };
   sections: PdfLayoutSections;
   colors: PdfLayoutColors;
@@ -130,6 +141,25 @@ const DEFAULT_UNMEASURED_WEIGHTS: Record<UnmeasuredColumn, number> = {
   total: 2.5,
 };
 
+const DEFAULT_CUSTOMER_DETAIL_WEIGHTS: Record<CustomerDetailColumn, number> = {
+  name: 1.2,
+  reference: 1,
+  address: 1.5,
+  contact: 1.1,
+};
+
+const DEFAULT_BANK_TERMS_WEIGHTS: Record<BankTermsColumn, number> = {
+  bank: 1,
+  terms: 1,
+};
+
+const DEFAULT_TOTAL_WEIGHTS: Record<TotalColumn, number> = {
+  leftLabel: 1.1,
+  leftValue: 1,
+  rightLabel: 1.4,
+  rightValue: 1.1,
+};
+
 export const DEFAULT_PDF_LAYOUT: PdfLayout = {
   page: { margin: 30 },
   header: { bandHeight: 56, logoHeight: 40 },
@@ -145,6 +175,9 @@ export const DEFAULT_PDF_LAYOUT: PdfLayout = {
     measuredStandard: { ...DEFAULT_STANDARD_WEIGHTS },
     measuredKpr: { ...DEFAULT_KPR_WEIGHTS },
     unmeasured: { ...DEFAULT_UNMEASURED_WEIGHTS },
+    customerDetails: { ...DEFAULT_CUSTOMER_DETAIL_WEIGHTS },
+    bankTerms: { ...DEFAULT_BANK_TERMS_WEIGHTS },
+    totals: { ...DEFAULT_TOTAL_WEIGHTS },
   },
   sections: {
     customerDetails: true,
@@ -227,6 +260,9 @@ export function normalizePdfLayout(value: unknown): PdfLayout {
       measuredStandard: normalizeWeights(columns.measuredStandard, DEFAULT_STANDARD_WEIGHTS),
       measuredKpr: normalizeWeights(columns.measuredKpr, DEFAULT_KPR_WEIGHTS),
       unmeasured: normalizeWeights(columns.unmeasured, DEFAULT_UNMEASURED_WEIGHTS),
+      customerDetails: normalizeWeights(columns.customerDetails, DEFAULT_CUSTOMER_DETAIL_WEIGHTS),
+      bankTerms: normalizeWeights(columns.bankTerms, DEFAULT_BANK_TERMS_WEIGHTS),
+      totals: normalizeWeights(columns.totals, DEFAULT_TOTAL_WEIGHTS),
     },
     sections: {
       customerDetails: bool(sections.customerDetails, true),

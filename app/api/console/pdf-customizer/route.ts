@@ -27,7 +27,32 @@ export async function GET(request: NextRequest) {
     });
     const raw = Array.isArray(rows) && rows[0]?.config_value;
     const layout = normalizePdfLayout(raw?.layout ?? raw);
-    return consoleJson({ layout, updated_at: rows?.[0]?.updated_at ?? null });
+    const clients = await supaGet("clients", {
+      id: `eq.${gate.clientId}`,
+      select: "config",
+      limit: 1,
+    });
+    const config = Array.isArray(clients) && clients[0]?.config
+      ? (typeof clients[0].config === "string" ? JSON.parse(clients[0].config) : clients[0].config)
+      : {};
+    return consoleJson({
+      layout,
+      updated_at: rows?.[0]?.updated_at ?? null,
+      branding: {
+        companyName: String(config.companyName || config.appName || gate.clientId),
+        companyAddress: String(config.companyAddress || ""),
+        companyProprietor: String(config.companyProprietor || ""),
+        companyContact: String(config.companyContact || ""),
+        gstNumber: String(config.gstNumber || ""),
+        logoUrl: String(config.invoiceTopLogoUrl || config.logoUrl || ""),
+        watermarkUrl: String(config.invoiceBackgroundLogoUrl || config.logoUrl || ""),
+        bankName: String(config.bankName || ""),
+        bankBranch: String(config.bankBranch || ""),
+        bankAccountNo: String(config.bankAccountNo || ""),
+        bankIfsc: String(config.bankIfsc || ""),
+        termsAndConditions: Array.isArray(config.termsAndConditions) ? config.termsAndConditions.map(String) : [],
+      },
+    });
   } catch (error) {
     console.error("PDF customizer GET failed", error);
     return consoleError("Unable to load PDF layout");
