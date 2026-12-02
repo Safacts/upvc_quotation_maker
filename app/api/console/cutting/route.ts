@@ -129,32 +129,26 @@ export async function GET(request: NextRequest) {
     let totalCount = 0;
     let rows: any = [];
     try {
-      totalCount = await supaCount("cutting_lists", {
-        client_id: "eq." + clientId,
-        ...filters,
-      });
+      const offset = (page - 1) * page_size;
+      [totalCount, rows] = await Promise.all([
+        supaCount("cutting_lists", {
+          client_id: "eq." + clientId,
+          ...filters,
+        }),
+        supaGetSafe("cutting_lists", {
+          client_id: "eq." + clientId,
+          ...filters,
+          select: LIST_SELECT,
+          order: `${sort}.${dir},id.desc`,
+          limit: page_size,
+          offset,
+        }),
+      ]);
     } catch (e: any) {
       const msg = String(e?.message ?? "");
       if (msg.includes("PGRST205") || msg.includes("cutting_lists")) {
         // Table not yet migrated — show empty state, not 500
         return consoleJson({ rows: [], page, page_size, total_count: 0, total_pages: 1, sort, dir, _migrating: true });
-      }
-      throw e;
-    }
-    try {
-      const offset = (page - 1) * page_size;
-      rows = await supaGetSafe("cutting_lists", {
-        client_id: "eq." + clientId,
-        ...filters,
-        select: LIST_SELECT,
-        order: `${sort}.${dir},id.desc`,
-        limit: page_size,
-        offset,
-      });
-    } catch (e: any) {
-      const msg = String(e?.message ?? "");
-      if (msg.includes("PGRST205") || msg.includes("cutting_lists")) {
-        return consoleJson({ rows: [], page, page_size, total_count: totalCount, total_pages: 1, sort, dir, _migrating: true });
       }
       throw e;
     }

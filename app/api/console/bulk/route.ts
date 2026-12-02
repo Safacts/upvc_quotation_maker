@@ -123,21 +123,27 @@ async function bulkStatus(
 ): Promise<BulkResult[]> {
   const { owned, results } = await filterOwned(clientId, ids);
 
-  // Apply the update to each owned id individually. A single bulk PATCH with
-  // `in.(...)` returns no per-row success signal, so a partial failure (one
-  // bad row in a thousand) would be invisible — violating rule (c). Individual
-  // patches are O(n) on a capped list and give us a per-id result.
-  for (const id of owned) {
-    try {
-      await supaPatch(
-        "quotations",
-        { id: "eq." + id, client_id: "eq." + clientId },
-        { status },
-      );
-      results.push({ id, ok: true });
-    } catch (e: any) {
-      results.push({ id, ok: false, error: String(e?.message ?? e) });
-    }
+  // Apply updates with bounded parallel concurrency (10 at a time) so bulk
+  // actions on 100+ quotations don't hit Vercel's 10s wall-clock while still
+  // preserving per-id error reporting.
+  const CONCURRENCY = 10;
+  for (let i = 0; i < owned.length; i += CONCURRENCY) {
+    const chunk = owned.slice(i, i + CONCURRENCY);
+    const chunkResults = await Promise.all(
+      chunk.map(async (id): Promise<BulkResult> => {
+        try {
+          await supaPatch(
+            "quotations",
+            { id: "eq." + id, client_id: "eq." + clientId },
+            { status },
+          );
+          return { id, ok: true };
+        } catch (e: any) {
+          return { id, ok: false, error: String(e?.message ?? e) };
+        }
+      }),
+    );
+    results.push(...chunkResults);
   }
 
   return results;

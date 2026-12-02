@@ -44,19 +44,30 @@ export async function GET(request: NextRequest) {
     const moneyMap = new Map<string, number>();
 
     if (quoteIds.length > 0) {
-      // quotation_money has all quotations, so fetch all for this client
-      // and build a lookup. This avoids N+1 queries.
+      // Fetch only the needed quoteIds when small, falling back to paged scan
+      // above PostgREST's comfortable URL-length threshold.
       try {
-        const { rows: moneyRows } = await supaGetAllPaged(
-          "quotation_money",
-          {
+        let moneyRows: any[] = [];
+        if (quoteIds.length <= 200) {
+          const res = await supaGet("quotation_money", {
             client_id: "eq." + gate.clientId,
+            id: "in.(" + quoteIds.join(",") + ")",
             select: "id,grand_total",
-          },
-          PAGE_SIZE,
-          MAX_ROWS,
-        );
-        for (const m of (Array.isArray(moneyRows) ? moneyRows : [])) {
+          });
+          moneyRows = Array.isArray(res) ? res : [];
+        } else {
+          const paged = await supaGetAllPaged(
+            "quotation_money",
+            {
+              client_id: "eq." + gate.clientId,
+              select: "id,grand_total",
+            },
+            PAGE_SIZE,
+            MAX_ROWS,
+          );
+          moneyRows = Array.isArray(paged.rows) ? paged.rows : [];
+        }
+        for (const m of moneyRows) {
           moneyMap.set(m.id, Number(m.grand_total) || 0);
         }
       } catch {

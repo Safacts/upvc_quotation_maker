@@ -48,18 +48,20 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const totalCount = await supaCount("products", {
-      client_id: "eq." + gate.clientId,
-      ...filters,
-    });
-    const rows = await supaGet("products", {
-      client_id: "eq." + gate.clientId,
-      ...filters,
-      select: "id,name,category,description,price,unit,created_at,updated_at",
-      order: "name.asc,id.asc",
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("products", {
+        client_id: "eq." + gate.clientId,
+        ...filters,
+      }),
+      supaGet("products", {
+        client_id: "eq." + gate.clientId,
+        ...filters,
+        select: "id,name,category,description,price,unit,created_at,updated_at",
+        order: "name.asc,id.asc",
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
+      }),
+    ]);
 
     return consoleJson({
       rows: Array.isArray(rows) ? rows : [],

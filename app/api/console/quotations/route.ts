@@ -190,28 +190,28 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // ---- Count (filtered, not table-wide) ----------------------------------
+    // ---- Count + Page in parallel ------------------------------------------
     // "Showing 1-50 of N" must describe the ACTIVE FILTER. Reporting the table
     // total instead makes the pager offer pages that render empty.
-    const totalCount = await supaCount("quotations", {
-      client_id: "eq." + clientId,
-      ...filters,
-    });
-
-    // ---- Page --------------------------------------------------------------
     // `id` is a TIEBREAKER, not decoration. Offset paging re-runs the query per
     // page; without a deterministic second key, rows sharing a `created_at`
     // (bulk imports, same-second saves) swap between pages — one quote appears
     // twice and another is skipped, and the totals are silently wrong.
     const offset = (page - 1) * page_size;
-    const rows = await supaGetSafe("quotations", {
-      client_id: "eq." + clientId,
-      ...filters,
-      select: LIST_SELECT,
-      order: `${sort}.${dir},id.desc`,
-      limit: page_size,
-      offset,
-    });
+    const [totalCount, rows] = await Promise.all([
+      supaCount("quotations", {
+        client_id: "eq." + clientId,
+        ...filters,
+      }),
+      supaGetSafe("quotations", {
+        client_id: "eq." + clientId,
+        ...filters,
+        select: LIST_SELECT,
+        order: `${sort}.${dir},id.desc`,
+        limit: page_size,
+        offset,
+      }),
+    ]);
 
     const list = (Array.isArray(rows) ? rows : []).map((r: any) => {
       // ONE money implementation for every surface. See src/lib/pricing.ts.

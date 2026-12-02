@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { measuredLineSqft, measuredLineTotal, unmeasuredLineTotal, gstSplitDisplay } from "@/lib/pricing";
 import type { QuotationTotals } from "@/lib/pricing";
 import { formatAmount, formatDate, formatMoney, formatSqft } from "@/lib/console-format";
@@ -51,7 +51,7 @@ function useDebounced<T>(value: T, delay = 200): T {
   return debounced;
 }
 
-export function LivePreview({
+export const LivePreview = memo(function LivePreview({
   header,
   measured,
   unmeasured,
@@ -77,18 +77,33 @@ export function LivePreview({
   onToggleIncludeCad?: (include: boolean) => void;
 }) {
   const [viewMode, setViewMode] = useState<"doc" | "cad" | "both">("both");
-  const view = useDebounced({ header, measured, unmeasured, totals }, 200);
-
-  const rows = view.measured.filter(
-    (m) => m.code || m.description || m.width || m.height || m.rate,
+  const snapshot = useMemo(
+    () => ({ header, measured, unmeasured, totals }),
+    [header, measured, unmeasured, totals],
   );
-  const extras = view.unmeasured.filter((u) => u.description || u.rate);
+  const view = useDebounced(snapshot, 200);
+
+  const rows = useMemo(
+    () =>
+      view.measured.filter(
+        (m) => m.code || m.description || m.width || m.height || m.rate,
+      ),
+    [view.measured],
+  );
+  const extras = useMemo(
+    () => view.unmeasured.filter((u) => u.description || u.rate),
+    [view.unmeasured],
+  );
   const isEmpty = rows.length === 0 && extras.length === 0;
 
   // Filter valid items with width & height for CAD elevation diagrams
-  const elevationItems = rows
-    .map((m, idx) => ({ ...m, origIndex: idx + 1 }))
-    .filter((m) => Number(m.width) > 0 && Number(m.height) > 0);
+  const elevationItems = useMemo(
+    () =>
+      rows
+        .map((m, idx) => ({ ...m, origIndex: idx + 1 }))
+        .filter((m) => Number(m.width) > 0 && Number(m.height) > 0),
+    [rows],
+  );
 
   return (
     <div className="vc-preview" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -465,4 +480,4 @@ export function LivePreview({
       </div>
     </div>
   );
-}
+});
