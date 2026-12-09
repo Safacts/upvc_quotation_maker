@@ -223,7 +223,7 @@ describe("quotation PDF customizer", () => {
     expect(handles).toHaveLength(expectedHandleCount);
     expect(document.querySelectorAll(".vc-pdf-resize-row-header")).toHaveLength(2);
     expect(document.querySelectorAll(".vc-pdf-resize-row-data")).toHaveLength(2);
-    expect(document.querySelectorAll(".vc-pdf-resize-row-field")).toHaveLength(3);
+    expect(document.querySelectorAll(".vc-pdf-resize-row-field")).toHaveLength(4);
     const fieldHeightInput = document.querySelector<HTMLInputElement>('input[type="number"][min="18"][max="120"]');
     const fieldHeightHandle = document.querySelector<HTMLButtonElement>(".vc-pdf-resize-row-field");
     expect(fieldHeightInput).not.toBeNull();

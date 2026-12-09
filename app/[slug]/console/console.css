@@ -3247,6 +3247,10 @@ textarea.vc-cell-input {
   font-weight: 700;
 }
 
+.vc-pdf-signatures.vc-pdf-resizable-grid {
+  position: relative;
+}
+
 .vc-pdf-preview-foot {
   display: flex;
   flex-wrap: wrap;
