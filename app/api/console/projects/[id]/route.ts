@@ -64,9 +64,10 @@ const projectUpdateSchema = z.object({
   notes: text(2000).optional(),
 });
 
-async function loadOwner(id: string): Promise<{ id: string; client_id: string } | null> {
+async function loadOwner(id: string, clientId: string): Promise<{ id: string; client_id: string } | null> {
   const rows = await supaGet("projects", {
     id: "eq." + id,
+    client_id: "eq." + clientId,
     select: "id,client_id",
     limit: 1,
   });
@@ -96,6 +97,7 @@ export async function GET(
 
     let lead: any = null;
     let order: any = null;
+    let openings: any[] = [];
 
     if (project.lead_id) {
       try {
@@ -125,7 +127,29 @@ export async function GET(
       } catch {}
     }
 
-    return consoleJson({ project, lead, order });
+    try {
+      const openingRows = await supaGet("project_openings", {
+        client_id: "eq." + gate.clientId,
+        project_name: "eq." + project.project_name,
+        select: "id,opening_code,quotation_id,window_json,bom_json,created_at",
+        order: "opening_code.asc,created_at.asc",
+        limit: 500,
+      });
+      openings = Array.isArray(openingRows) ? openingRows : [];
+    } catch {}
+    const mergedBom: Record<string, { qty: number; totalMm: number }> = {};
+    for (const opening of openings) {
+      const cuts = Array.isArray(opening?.bom_json?.cuts) ? opening.bom_json.cuts : [];
+      for (const cut of cuts) {
+        const key = String(cut.profileId || "unknown");
+        const item = mergedBom[key] || { qty: 0, totalMm: 0 };
+        item.qty += Number(cut.qty) || 0;
+        item.totalMm += (Number(cut.lengthMm) || 0) * (Number(cut.qty) || 0);
+        mergedBom[key] = item;
+      }
+    }
+
+    return consoleJson({ project, lead, order, openings, merged_bom: mergedBom });
   } catch (e: any) {
     return consoleJson({ error: String(e?.message ?? e) }, 500);
   }
@@ -147,7 +171,7 @@ export async function PATCH(
     if (!gate.ok) return gate.error;
     const { id } = await params;
 
-    const owner = await loadOwner(id);
+    const owner = await loadOwner(id, gate.clientId!);
     if (!owner) return consoleJson({ error: "Not found" }, 404);
     if (!gate.isAdmin && owner.client_id !== gate.clientId) {
       return consoleJson({ error: "Not found" }, 404);
@@ -224,7 +248,7 @@ export async function DELETE(
     if (!gate.ok) return gate.error;
     const { id } = await params;
 
-    const owner = await loadOwner(id);
+    const owner = await loadOwner(id, gate.clientId!);
     if (!owner) return consoleJson({ error: "Not found" }, 404);
     if (!gate.isAdmin && owner.client_id !== gate.clientId) {
       return consoleJson({ error: "Not found" }, 404);

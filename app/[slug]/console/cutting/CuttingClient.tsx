@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus, Search, Download, SlidersHorizontal, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, Search, Download, SlidersHorizontal, RefreshCw, Trash2, Printer } from "lucide-react";
 import { DataGrid } from "../_components/DataGrid";
 import { useConsole, useConsoleStatus, useConsoleAction } from "../ConsoleShell";
 import { ScreenConfigDialog } from "../_components/ScreenConfigDialog";
@@ -74,6 +74,7 @@ export default function CuttingClient() {
   const [configOpen, setConfigOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Row | null>(null);
+  const [inventoryOffcuts, setInventoryOffcuts] = useState<Array<{ id: string; profile_code: string; length_mm: number }>>([]);
   const [draft, setDraft] = useState({
     profile_type: "",
     stock_length_mm: "",
@@ -121,6 +122,10 @@ export default function CuttingClient() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    fetch("/api/console/offcuts", { credentials: "same-origin" }).then((r) => r.json()).then((j) => setInventoryOffcuts(Array.isArray(j?.rows) ? j.rows : [])).catch(() => {});
+  }, []);
 
   const setStatus = useCallback(
     async (row: Row, status: string) => {
@@ -183,6 +188,8 @@ export default function CuttingClient() {
           profile_type: draft.profile_type,
           stock_length_mm: stock,
           cuts,
+          offcuts: inventoryOffcuts.filter((o) => o.profile_code === draft.profile_type).map((o) => o.length_mm),
+          offcut_ids: inventoryOffcuts.filter((o) => o.profile_code === draft.profile_type).map((o) => o.id),
         }),
       });
       const data = await res.json();
@@ -190,7 +197,7 @@ export default function CuttingClient() {
         toast(data?.error || "Could not create cutting list", "err");
         return;
       }
-      const row: Row = data.cutting_list;
+      const row: Row = data.cutting_list || { id: `preview-${Date.now()}`, order_id: null, production_order_id: null, profile_type: draft.profile_type, stock_length_mm: stock, cuts, optimized_cuts: data.optimized_cuts || [], wastage_percent: Number(data.wastage_percent) || 0, status: "pending", created_at: new Date().toISOString() };
       setResult(row);
       toast(`Optimized — ${row.wastage_percent}% wastage`, "ok");
       setCreating(false);
@@ -201,6 +208,19 @@ export default function CuttingClient() {
       setBusy(false);
     }
   }, [draft, toast, load]);
+
+  const printSawSheet = useCallback(() => {
+    if (!result) return;
+    const w = window.open("", "_blank"); if (!w) return;
+    const cuts = (result.optimized_cuts || []).map((c) => `<tr><td>${c.piece_length_mm} mm</td><td>${c.quantity}</td><td>${c.offcut_mm} mm</td></tr>`).join("");
+    w.document.write(`<html><head><title>Saw sheet - ${result.profile_type}</title><style>body{font-family:system-ui;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:8px;text-align:left}</style></head><body><h2>Saw Sheet · ${result.profile_type}</h2><p>Stock ${result.stock_length_mm} mm · Waste ${Number(result.wastage_percent).toFixed(2)}%</p><table><thead><tr><th>Cut</th><th>Qty</th><th>Rest</th></tr></thead><tbody>${cuts}</tbody></table><script>window.print()</script></body></html>`); w.document.close();
+  }, [result]);
+
+  const saveRest = useCallback(async (length: number) => {
+    const res = await fetch("/api/console/offcuts", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ profile_code: result?.profile_type, length_mm: length }) });
+    if (res.ok) { toast("Reusable rest saved", "ok"); void fetch("/api/console/offcuts", { credentials: "same-origin" }).then((r) => r.json()).then((j) => setInventoryOffcuts(Array.isArray(j?.rows) ? j.rows : [])); }
+    else toast("Could not save rest", "err");
+  }, [result, toast]);
 
   const updateCut = useCallback(
     (i: number, field: keyof (typeof draft.cuts)[number], value: string) => {
@@ -519,6 +539,7 @@ export default function CuttingClient() {
               <button type="button" className="vc-btn vc-btn-sm" onClick={() => setResult(null)}>
                 Dismiss
               </button>
+              <button type="button" className="vc-btn vc-btn-sm" onClick={printSawSheet}><Printer size={12} /> Print saw sheet</button>
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {(result.optimized_cuts || []).map((oc, i) => (
@@ -539,6 +560,7 @@ export default function CuttingClient() {
                 </span>
               ))}
             </div>
+            {result && result.optimized_cuts?.filter((c) => c.offcut_mm > 0).map((c, i) => <button key={i} type="button" className="vc-btn vc-btn-sm" style={{ marginTop: 8 }} onClick={() => void saveRest(c.offcut_mm)}>Save rest {c.offcut_mm} mm</button>)}
           </div>
         )}
 

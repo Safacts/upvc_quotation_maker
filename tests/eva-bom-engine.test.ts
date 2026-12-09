@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBom, optimizeCuts } from "../src/lib/bom-engine";
+import { buildBom, optimizeCuts, getProfileCodesForType } from "../src/lib/bom-engine";
 
 describe("Eva BOM engine", () => {
   it("uses catalog profile codes and emits traceable reinforcement", () => {
@@ -19,5 +19,21 @@ describe("Eva BOM engine", () => {
     );
     expect(result.offcutReuse).toBe(0);
     expect(result.barsUsed).toBe(1);
+  });
+
+  it("honours the selected profile system and emits per-piece RI cuts", () => {
+    const sliding = getProfileCodesForType("casement_single", "PROMINANCE INVENTA SLIDING SERIES");
+    expect(sliding.frame).toBe("PS62-UF-02");
+    const bom = buildBom({ type: "casement_single", width: 1200, height: 1200, system: "PROMINANCE INVENTA CASEMENT SERIES" });
+    const profileMm = bom.lines.filter((line) => line.kind === "profile").reduce((sum, line) => sum + line.lengthMm * line.qty, 0);
+    const riMm = bom.lines.filter((line) => line.kind === "reinforcement").reduce((sum, line) => sum + line.lengthMm * line.qty, 0);
+    expect(riMm).toBeLessThan(profileMm);
+    expect(bom.lines.filter((line) => line.kind === "hardware").length).toBeGreaterThan(1);
+  });
+
+  it("charges kerf between cuts and keeps stock tolerance out of usable space", () => {
+    const result = optimizeCuts([{ profileId: "P", lengthMm: 2990, qty: 2, stockMm: 6000 }], 6000, [], 3, 10);
+    expect(result.barsUsed).toBe(1);
+    expect(result.bars[0]?.offcut).toBe(1);
   });
 });

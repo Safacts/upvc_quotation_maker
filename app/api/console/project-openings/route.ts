@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireConsoleSession, consoleJson } from "@/lib/console-auth";
-import { supaGet, supaPost } from "@/lib/supabase";
+import { supaGet, supaPost, supaPatch } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,5 +57,34 @@ export async function POST(request: NextRequest) {
     });
     const row = Array.isArray(inserted) ? inserted[0] : inserted;
     return consoleJson({ opening: row }, 201);
+  } catch (e: any) { return consoleJson({ error: String(e?.message ?? e) }, 500); }
+}
+
+/** Apply a tenant-scoped global edit to every selected opening in a project. */
+export async function PATCH(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => null);
+    if (!body) return consoleJson({ error: "Invalid JSON" }, 400);
+    const gate = await requireConsoleSession(request, body?.client_id);
+    if (!gate.ok) return gate.error;
+    const project = String(body.project_name || "").trim().slice(0, 100);
+    if (!project) return consoleJson({ error: "project_name required" }, 400);
+    const ids = Array.isArray(body.opening_ids) ? body.opening_ids.filter((v: any) => typeof v === "string") : [];
+    const rows = await supaGet("project_openings", {
+      client_id: "eq." + gate.clientId,
+      project_name: "eq." + project,
+      ...(ids.length ? { id: "in.(" + ids.join(",") + ")" } : {}),
+      select: "id,window_json,bom_json",
+      limit: 500,
+    });
+    const updates = body.updates && typeof body.updates === "object" ? body.updates : {};
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const windowJson = { ...(row.window_json || {}) };
+      if (updates.glassSpec !== undefined) windowJson.glassSpec = String(updates.glassSpec).slice(0, 100);
+      if (updates.system !== undefined) windowJson.system = String(updates.system).slice(0, 120);
+      if (updates.hardwareTier !== undefined) windowJson.hardwareTier = String(updates.hardwareTier).slice(0, 40);
+      await supaPatch("project_openings", { id: "eq." + row.id, client_id: "eq." + gate.clientId }, { window_json: windowJson });
+    }
+    return consoleJson({ ok: true, updated: Array.isArray(rows) ? rows.length : 0 });
   } catch (e: any) { return consoleJson({ error: String(e?.message ?? e) }, 500); }
 }

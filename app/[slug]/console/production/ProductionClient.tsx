@@ -68,6 +68,8 @@ export default function ProductionClient() {
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchDraft, setBatchDraft] = useState({ stage: "cutting", limit: "25" });
   const [advancingId, setAdvancingId] = useState<string | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<ProductionOrder | null>(null);
+  const [qcChecked, setQcChecked] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -144,6 +146,14 @@ export default function ProductionClient() {
       toast(String(e?.message ?? e), "err");
     }
   }, [batchDraft, toast, load]);
+
+  const updateOrder = useCallback(async (patch: Record<string, any>) => {
+    if (!selectedOrder) return;
+    const res = await fetch("/api/console/production", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: selectedOrder.id, ...patch }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not update production order", "err"); return; }
+    setSelectedOrder({ ...selectedOrder, ...patch }); void load(); toast("Production order updated", "ok");
+  }, [load, selectedOrder, toast]);
 
   const byStage = useMemo(() => {
     const map: Record<string, ProductionOrder[]> = {};
@@ -324,6 +334,7 @@ export default function ProductionClient() {
                       gap: 5,
                       boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
                     }}
+                    onDoubleClick={() => setSelectedOrder(po)}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                       <span style={{ fontWeight: 700, fontSize: 12 }}>
@@ -376,6 +387,8 @@ export default function ProductionClient() {
         Orders are re-authorised server-side on every load and stage change — the
         board never holds a tenant&apos;s data without a console session.
       </div>
+
+      {selectedOrder && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "flex", justifyContent: "flex-end", zIndex: 20 }} onClick={() => setSelectedOrder(null)}><div className="vc-card" style={{ width: "min(520px, 100vw)", height: "100%", overflow: "auto", padding: 14 }} onClick={(e) => e.stopPropagation()}><div className="vc-card-head"><b>Production order · {selectedOrder.order?.order_number || "No order"}</b><button type="button" className="vc-btn vc-btn-sm" onClick={() => setSelectedOrder(null)}>Close</button></div><div style={{ display: "grid", gap: 9, paddingTop: 10 }}><div className="vc-field"><label className="vc-label">Stage</label><select className="vc-select" value={selectedOrder.stage} onChange={(e) => void updateOrder({ stage: e.target.value })}>{STAGES.map((s) => <option key={s.key}>{s.key}</option>)}</select></div><div className="vc-field"><label className="vc-label">Assigned operator</label><input className="vc-input" value={selectedOrder.assigned_to || ""} onChange={(e) => setSelectedOrder({ ...selectedOrder, assigned_to: e.target.value })} onBlur={() => void updateOrder({ assigned_to: selectedOrder.assigned_to })} /></div><div className="vc-field"><label className="vc-label">Notes</label><textarea className="vc-input" rows={3} value={selectedOrder.notes || ""} onChange={(e) => setSelectedOrder({ ...selectedOrder, notes: e.target.value })} onBlur={() => void updateOrder({ notes: selectedOrder.notes })} /></div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="vc-btn" onClick={() => void updateOrder({ status: selectedOrder.status === "on_hold" ? "in_progress" : "on_hold" })}>{selectedOrder.status === "on_hold" ? "Resume" : "Put on hold"}</button><button type="button" className="vc-btn" onClick={() => { const i = STAGES.findIndex((s) => s.key === selectedOrder.stage); if (i > 0) void updateOrder({ stage: STAGES[i - 1].key, status: "in_progress" }); }}>Rollback stage</button></div><div className="vc-card" style={{ padding: 9 }}><b>Stage QC checklist</b>{["Dimensions verified", "Hardware fitted", "Glass inspected", "Packing cleared"].map((label) => <label key={label} style={{ display: "block", padding: "7px 0", fontSize: 11.5, borderTop: "1px solid var(--vc-border)" }}><input type="checkbox" checked={!!qcChecked[`${selectedOrder.id}:${label}`]} onChange={(e) => setQcChecked({ ...qcChecked, [`${selectedOrder.id}:${label}`]: e.target.checked })} /> {label}</label>)}</div><div style={{ fontSize: 11, color: "var(--vc-text-dim)" }}>BOM, elevation and cut packet remain linked through the source order/quotation.</div></div></div></div>}
     </div>
   );
 }
