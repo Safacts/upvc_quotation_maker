@@ -77,6 +77,7 @@ const SCALAR_BOUNDS = {
   "table.borderWidth": [0, 3],
   "table.headerHeight": [10, 30],
   "table.rowMinHeight": [16, 80],
+  "table.fieldMinHeight": [18, 120],
 } as const;
 
 // sectionSize is a normalized renderer token but is intentionally not exposed
@@ -144,14 +145,14 @@ describe("quotation PDF customizer", () => {
       page: { margin: -999 },
       header: { bandHeight: -999, logoHeight: -999 },
       typography: { sectionSize: -999, tableHeaderSize: -999, tableBodySize: -999, cellPadding: -999, lineSpacing: -999 },
-      table: { borderWidth: -999, headerHeight: -999, rowMinHeight: -999 },
+      table: { borderWidth: -999, headerHeight: -999, rowMinHeight: -999, fieldMinHeight: -999 },
       columns: lowColumns,
     });
     const high = normalizePdfLayout({
       page: { margin: 999 },
       header: { bandHeight: 999, logoHeight: 999 },
       typography: { sectionSize: 999, tableHeaderSize: 999, tableBodySize: 999, cellPadding: 999, lineSpacing: 999 },
-      table: { borderWidth: 999, headerHeight: 999, rowMinHeight: 999 },
+      table: { borderWidth: 999, headerHeight: 999, rowMinHeight: 999, fieldMinHeight: 999 },
       columns: highColumns,
     });
 
@@ -173,7 +174,7 @@ describe("quotation PDF customizer", () => {
       page: { margin: "44" },
       header: { bandHeight: "80", logoHeight: "36" },
       typography: { sectionSize: "12", tableHeaderSize: "9", tableBodySize: "8", cellPadding: "5", lineSpacing: "11" },
-      table: { borderWidth: "1.25", headerHeight: "21", rowMinHeight: "47" },
+      table: { borderWidth: "1.25", headerHeight: "21", rowMinHeight: "47", fieldMinHeight: "88" },
       columns: {
         measuredStandard: { description: "7.25", total: "3.5" },
         measuredKpr: { glass: "5.25" },
@@ -193,7 +194,7 @@ describe("quotation PDF customizer", () => {
     expect(roundTripped).toEqual(normalized);
     expect(Object.keys(roundTripped)).toEqual(["page", "header", "typography", "table", "columns", "sections", "colors"]);
     expect(Object.keys(roundTripped.columns)).toEqual(Object.keys(DEFAULT_PDF_LAYOUT.columns));
-    expect(roundTripped.table).toEqual({ borderWidth: 1.25, headerHeight: 21, rowMinHeight: 47 });
+    expect(roundTripped.table).toEqual({ borderWidth: 1.25, headerHeight: 21, rowMinHeight: 47, fieldMinHeight: 88 });
     expect(roundTripped.columns.measuredStandard.description).toBe(7.25);
     expect(roundTripped.columns.measuredKpr.glass).toBe(5.25);
     expect(roundTripped.columns.customerDetails.address).toBe(2.25);
@@ -222,6 +223,7 @@ describe("quotation PDF customizer", () => {
     expect(handles).toHaveLength(expectedHandleCount);
     expect(document.querySelectorAll(".vc-pdf-resize-row-header")).toHaveLength(2);
     expect(document.querySelectorAll(".vc-pdf-resize-row-data")).toHaveLength(2);
+    expect(document.querySelectorAll(".vc-pdf-resize-row-field")).toHaveLength(3);
     expect(document.querySelectorAll('input[type="range"]')).toHaveLength(renderedGroups.reduce((sum, [, columns]) => sum + columns.length, 0));
     expect(document.querySelectorAll('input[type="range"][min="0.25"][max="20"]')).toHaveLength(renderedGroups.reduce((sum, [, columns]) => sum + columns.length, 0));
 
