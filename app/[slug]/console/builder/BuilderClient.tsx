@@ -262,6 +262,8 @@ export default function BuilderClient() {
           bom_json: bom,
           project_name: selectedProject,
           project_id: projectId.trim() || null,
+          include_gst: (cfg.pricing?.gstPct ?? 18) > 0,
+          gst_percentage: cfg.pricing?.gstPct ?? 18,
         }),
       });
       const j = await res.json().catch(() => null);
