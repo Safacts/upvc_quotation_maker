@@ -38,7 +38,7 @@ export async function PATCH(request: NextRequest) {
     const gate = await requireConsoleSession(request, body?.client_id);
     if (!gate.ok) return gate.error;
     const structureId = String(body.structure_id || "").trim();
-    if (!structureId) return consoleJson({ error: "structure_id required" }, 400);
+    if (!z.string().uuid().safeParse(structureId).success) return consoleJson({ error: "Valid structure_id UUID required" }, 400);
     const owned = await supaGet("price_structures", { id: "eq." + structureId, client_id: "eq." + gate.clientId, select: "id", limit: 1 });
     if (!Array.isArray(owned) || !owned.length) return consoleJson({ error: "Not found" }, 404);
     const structurePatch: Record<string, any> = {};

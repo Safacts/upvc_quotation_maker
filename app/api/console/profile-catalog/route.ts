@@ -48,7 +48,7 @@ export async function PATCH(request: NextRequest) {
     const gate = await requireConsoleSession(request, body?.client_id);
     if (!gate.ok) return gate.error;
     const id = String(body.id || "").trim();
-    if (!id) return consoleJson({ error: "id required" }, 400);
+    if (!z.string().uuid().safeParse(id).success) return consoleJson({ error: "Valid id UUID required" }, 400);
     const parsed = catalogSchema.partial().safeParse(body);
     if (!parsed.success) return consoleJson({ error: "Validation failed" }, 400);
     const owned = await supaGet("profile_catalog", { id: "eq." + id, client_id: "eq." + gate.clientId, select: "id", limit: 1 });
@@ -66,7 +66,7 @@ export async function DELETE(request: NextRequest) {
     const gate = await requireConsoleSession(request, body?.client_id);
     if (!gate.ok) return gate.error;
     const id = String(body.id || new URL(request.url).searchParams.get("id") || "").trim();
-    if (!id) return consoleJson({ error: "id required" }, 400);
+    if (!z.string().uuid().safeParse(id).success) return consoleJson({ error: "Valid id UUID required" }, 400);
     const owned = await supaGet("profile_catalog", { id: "eq." + id, client_id: "eq." + gate.clientId, select: "id", limit: 1 });
     if (!Array.isArray(owned) || !owned.length) return consoleJson({ error: "Not found" }, 404);
     await supaDelete("profile_catalog", { id: "eq." + id, client_id: "eq." + gate.clientId });

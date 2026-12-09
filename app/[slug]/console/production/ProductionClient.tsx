@@ -71,6 +71,26 @@ export default function ProductionClient() {
   const [selectedOrder, setSelectedOrder] = useState<ProductionOrder | null>(null);
   const [qcChecked, setQcChecked] = useState<Record<string, boolean>>({});
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(`vitharn_prod_qc_${clientId || "default"}`);
+      if (saved) setQcChecked(JSON.parse(saved));
+    } catch {}
+  }, [clientId]);
+
+  const toggleQc = useCallback(
+    (orderId: string, label: string, checked: boolean) => {
+      setQcChecked((prev) => {
+        const next = { ...prev, [`${orderId}:${label}`]: checked };
+        try {
+          window.localStorage.setItem(`vitharn_prod_qc_${clientId || "default"}`, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    },
+    [clientId],
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -362,18 +382,29 @@ export default function ProductionClient() {
                         {po.assigned_to ? `👷 ${po.assigned_to}` : "Unassigned"}
                         {po.priority > 0 ? ` · P${po.priority}` : ""}
                       </span>
-                      {s.key !== "ready" && (
+                      <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                         <button
                           type="button"
                           className="vc-btn vc-btn-sm"
-                          disabled={advancingId === po.id}
-                          onClick={() => void advance(po)}
-                          title="Advance to next stage"
+                          onClick={() => setSelectedOrder(po)}
+                          title="Open order details, operator assignment, hold/rollback and QC"
                           style={{ padding: "0 6px", fontSize: 10.5 }}
                         >
-                          {advancingId === po.id ? "..." : "→"}
+                          Details
                         </button>
-                      )}
+                        {s.key !== "ready" && (
+                          <button
+                            type="button"
+                            className="vc-btn vc-btn-sm"
+                            disabled={advancingId === po.id}
+                            onClick={() => void advance(po)}
+                            title="Advance to next stage"
+                            style={{ padding: "0 6px", fontSize: 10.5 }}
+                          >
+                            {advancingId === po.id ? "..." : "→"}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -388,7 +419,7 @@ export default function ProductionClient() {
         board never holds a tenant&apos;s data without a console session.
       </div>
 
-      {selectedOrder && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "flex", justifyContent: "flex-end", zIndex: 20 }} onClick={() => setSelectedOrder(null)}><div className="vc-card" style={{ width: "min(520px, 100vw)", height: "100%", overflow: "auto", padding: 14 }} onClick={(e) => e.stopPropagation()}><div className="vc-card-head"><b>Production order · {selectedOrder.order?.order_number || "No order"}</b><button type="button" className="vc-btn vc-btn-sm" onClick={() => setSelectedOrder(null)}>Close</button></div><div style={{ display: "grid", gap: 9, paddingTop: 10 }}><div className="vc-field"><label className="vc-label">Stage</label><select className="vc-select" value={selectedOrder.stage} onChange={(e) => void updateOrder({ stage: e.target.value })}>{STAGES.map((s) => <option key={s.key}>{s.key}</option>)}</select></div><div className="vc-field"><label className="vc-label">Assigned operator</label><input className="vc-input" value={selectedOrder.assigned_to || ""} onChange={(e) => setSelectedOrder({ ...selectedOrder, assigned_to: e.target.value })} onBlur={() => void updateOrder({ assigned_to: selectedOrder.assigned_to })} /></div><div className="vc-field"><label className="vc-label">Notes</label><textarea className="vc-input" rows={3} value={selectedOrder.notes || ""} onChange={(e) => setSelectedOrder({ ...selectedOrder, notes: e.target.value })} onBlur={() => void updateOrder({ notes: selectedOrder.notes })} /></div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="vc-btn" onClick={() => void updateOrder({ status: selectedOrder.status === "on_hold" ? "in_progress" : "on_hold" })}>{selectedOrder.status === "on_hold" ? "Resume" : "Put on hold"}</button><button type="button" className="vc-btn" onClick={() => { const i = STAGES.findIndex((s) => s.key === selectedOrder.stage); if (i > 0) void updateOrder({ stage: STAGES[i - 1].key, status: "in_progress" }); }}>Rollback stage</button></div><div className="vc-card" style={{ padding: 9 }}><b>Stage QC checklist</b>{["Dimensions verified", "Hardware fitted", "Glass inspected", "Packing cleared"].map((label) => <label key={label} style={{ display: "block", padding: "7px 0", fontSize: 11.5, borderTop: "1px solid var(--vc-border)" }}><input type="checkbox" checked={!!qcChecked[`${selectedOrder.id}:${label}`]} onChange={(e) => setQcChecked({ ...qcChecked, [`${selectedOrder.id}:${label}`]: e.target.checked })} /> {label}</label>)}</div><div style={{ fontSize: 11, color: "var(--vc-text-dim)" }}>BOM, elevation and cut packet remain linked through the source order/quotation.</div></div></div></div>}
+      {selectedOrder && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "flex", justifyContent: "flex-end", zIndex: 20 }} onClick={() => setSelectedOrder(null)}><div className="vc-card" style={{ width: "min(520px, 100vw)", height: "100%", overflow: "auto", padding: 14 }} onClick={(e) => e.stopPropagation()}><div className="vc-card-head"><b>Production order · {selectedOrder.order?.order_number || "No order"}</b><button type="button" className="vc-btn vc-btn-sm" onClick={() => setSelectedOrder(null)}>Close</button></div><div style={{ display: "grid", gap: 9, paddingTop: 10 }}><div className="vc-field"><label className="vc-label">Stage</label><select className="vc-select" value={selectedOrder.stage} onChange={(e) => void updateOrder({ stage: e.target.value })}>{STAGES.map((s) => <option key={s.key}>{s.key}</option>)}</select></div><div className="vc-field"><label className="vc-label">Assigned operator</label><input className="vc-input" value={selectedOrder.assigned_to || ""} onChange={(e) => setSelectedOrder({ ...selectedOrder, assigned_to: e.target.value })} onBlur={() => void updateOrder({ assigned_to: selectedOrder.assigned_to })} /></div><div className="vc-field"><label className="vc-label">Notes</label><textarea className="vc-input" rows={3} value={selectedOrder.notes || ""} onChange={(e) => setSelectedOrder({ ...selectedOrder, notes: e.target.value })} onBlur={() => void updateOrder({ notes: selectedOrder.notes })} /></div><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="vc-btn" onClick={() => void updateOrder({ status: selectedOrder.status === "on_hold" ? "in_progress" : "on_hold" })}>{selectedOrder.status === "on_hold" ? "Resume" : "Put on hold"}</button><button type="button" className="vc-btn" onClick={() => { const i = STAGES.findIndex((s) => s.key === selectedOrder.stage); if (i > 0) void updateOrder({ stage: STAGES[i - 1].key, status: "in_progress" }); }}>Rollback stage</button></div><div className="vc-card" style={{ padding: 9 }}><b>Stage QC checklist</b>{["Dimensions verified", "Hardware fitted", "Glass inspected", "Packing cleared"].map((label) => <label key={label} style={{ display: "block", padding: "7px 0", fontSize: 11.5, borderTop: "1px solid var(--vc-border)" }}><input type="checkbox" checked={!!qcChecked[`${selectedOrder.id}:${label}`]} onChange={(e) => toggleQc(selectedOrder.id, label, e.target.checked)} /> {label}</label>)}</div><div style={{ fontSize: 11, color: "var(--vc-text-dim)" }}>BOM, elevation and cut packet remain linked through the source order/quotation.</div></div></div></div>}
     </div>
   );
 }

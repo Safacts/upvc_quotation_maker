@@ -36,4 +36,18 @@ describe("Eva BOM engine", () => {
     expect(result.barsUsed).toBe(1);
     expect(result.bars[0]?.offcut).toBe(1);
   });
+
+  it("tracks only consumed offcut IDs and excludes unused offcuts from barsUsed", () => {
+    const result = optimizeCuts(
+      [{ profileId: "PS62-UF-02", lengthMm: 1000, qty: 1, stockMm: 5800 }],
+      5800,
+      [
+        { id: "oc-used", profileId: "PS62-UF-02", lengthMm: 1200 },
+        { id: "oc-unused", profileId: "PS62-UF-02", lengthMm: 2500 },
+      ],
+    );
+    expect(result.barsUsed).toBe(1);
+    expect(result.offcutReuse).toBe(1);
+    expect(result.consumedOffcutIds).toEqual(["oc-used"]);
+  });
 });

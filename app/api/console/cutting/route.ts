@@ -176,7 +176,18 @@ export async function POST(request: NextRequest) {
     if (data.offcut_ids.length) {
       inventoryRows = await supaGet("offcut_inventory", { id: "in.(" + data.offcut_ids.join(",") + ")", client_id: "eq." + gate.clientId, is_reusable: "eq.true", profile_code: "eq." + data.profile_type, select: "id,profile_code,length_mm" });
     }
-    const optimizer = optimizeCuts(engineCuts, data.stock_length_mm, [...suppliedOffcuts, ...(Array.isArray(inventoryRows) ? inventoryRows.map(r => ({ profileId: r.profile_code, lengthMm: Number(r.length_mm) })) : [])], data.kerf_mm, data.tolerance_mm);
+    const optimizer = optimizeCuts(
+      engineCuts,
+      data.stock_length_mm,
+      [
+        ...suppliedOffcuts,
+        ...(Array.isArray(inventoryRows)
+          ? inventoryRows.map(r => ({ id: String(r.id), profileId: r.profile_code, lengthMm: Number(r.length_mm) }))
+          : []),
+      ],
+      data.kerf_mm,
+      data.tolerance_mm,
+    );
     const bars = optimizer.bars.map(bar => ({ profile_type: bar.profileId, cuts: bar.cuts, offcut: bar.offcut, stock_mm: bar.stockMm, kerf_mm: bar.kerf, tolerance_mm: bar.tolerance }));
     const optimized_cuts = optimizer.bars.flatMap((bar, barIndex) => bar.cuts.map(c => ({ ...c, bar_index: barIndex, offcut_mm: bar.offcut })));
     const bars_used = optimizer.barsUsed;
@@ -209,8 +220,8 @@ export async function POST(request: NextRequest) {
     const row = Array.isArray(inserted) ? inserted[0] : inserted;
     if (!row?.id) return consoleJson({ error: "Insert failed" }, 500);
 
-    if (Array.isArray(inventoryRows) && inventoryRows.length) {
-      await supaPatch("offcut_inventory", { id: "in.(" + inventoryRows.map(r => r.id).join(",") + ")", client_id: "eq." + gate.clientId }, { is_reusable: false }).catch(() => {});
+    if (optimizer.consumedOffcutIds.length) {
+      await supaPatch("offcut_inventory", { id: "in.(" + optimizer.consumedOffcutIds.join(",") + ")", client_id: "eq." + gate.clientId }, { is_reusable: false }).catch(() => {});
     }
 
     return consoleJson({ cutting_list: row, bars_used, offcut_reuse, bars, waste_rs: wasteRs, bar_rate: barRate }, 201);

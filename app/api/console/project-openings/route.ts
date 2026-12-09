@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireConsoleSession, consoleJson } from "@/lib/console-auth";
 import { supaGet, supaPost, supaPatch } from "@/lib/supabase";
+import { buildBom, type WindowConfig } from "@/lib/bom-engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,7 +84,13 @@ export async function PATCH(request: NextRequest) {
       if (updates.glassSpec !== undefined) windowJson.glassSpec = String(updates.glassSpec).slice(0, 100);
       if (updates.system !== undefined) windowJson.system = String(updates.system).slice(0, 120);
       if (updates.hardwareTier !== undefined) windowJson.hardwareTier = String(updates.hardwareTier).slice(0, 40);
-      await supaPatch("project_openings", { id: "eq." + row.id, client_id: "eq." + gate.clientId }, { window_json: windowJson });
+      const patchBody: Record<string, any> = { window_json: windowJson };
+      const width = Number(windowJson.width ?? windowJson.w);
+      const height = Number(windowJson.height ?? windowJson.h);
+      if (width >= 300 && height >= 300 && windowJson.type) {
+        patchBody.bom_json = buildBom({ ...windowJson, width, height } as WindowConfig);
+      }
+      await supaPatch("project_openings", { id: "eq." + row.id, client_id: "eq." + gate.clientId }, patchBody);
     }
     return consoleJson({ ok: true, updated: Array.isArray(rows) ? rows.length : 0 });
   } catch (e: any) { return consoleJson({ error: String(e?.message ?? e) }, 500); }

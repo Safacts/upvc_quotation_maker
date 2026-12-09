@@ -548,7 +548,7 @@ export function buildBom(c: WindowConfig): BomResult {
 export function optimizeCuts(
   cuts: Array<{ profileId: string; lengthMm: number; qty: number; stockMm?: number }>,
   defaultStockLen: number = STOCK_BAR_MM,
-  offcuts: Array<{ profileId: string; lengthMm: number }> = [],
+  offcuts: Array<{ id?: string; profileId: string; lengthMm: number }> = [],
   kerf: number = 3, // saw blade kerf in mm
   tolerance: number = 10 // cutting tolerance in mm
 ): {
@@ -560,10 +560,12 @@ export function optimizeCuts(
     stockMm: number;
     kerf: number;
     tolerance: number;
+    offcutId?: string;
   }>;
   barsUsed: number;
   wastePct: number;
   offcutReuse: number;
+  consumedOffcutIds: string[];
 } {
   // Group cuts by profileId
   const cutsByProfile = new Map<string, Array<{ lengthMm: number; qty: number; stockMm: number }>>();
@@ -575,15 +577,15 @@ export function optimizeCuts(
   }
 
   // Group offcuts by profileId
-  const offcutsByProfile = new Map<string, number[]>();
+  const offcutsByProfile = new Map<string, Array<{ id?: string; lengthMm: number }>>();
   for (const o of offcuts) {
     if (!offcutsByProfile.has(o.profileId)) offcutsByProfile.set(o.profileId, []);
-    offcutsByProfile.get(o.profileId)!.push(o.lengthMm);
+    offcutsByProfile.get(o.profileId)!.push({ id: o.id, lengthMm: o.lengthMm });
     if (o.profileId === "ANY") {
       // Legacy manual entries without a code may be reused, but only after
       // the exact-profile inventory has been considered.
       if (!offcutsByProfile.has("__ANY__")) offcutsByProfile.set("__ANY__", []);
-      offcutsByProfile.get("__ANY__")!.push(o.lengthMm);
+      offcutsByProfile.get("__ANY__")!.push({ id: o.id, lengthMm: o.lengthMm });
     }
   }
 
@@ -591,6 +593,7 @@ export function optimizeCuts(
   let totalOffcutReuse = 0;
   let totalWasteMm = 0;
   let totalStockMm = 0;
+  const consumedOffcutIds = new Set<string>();
   const allBars: Array<{
     profileId: string;
     cuts: Array<{ lengthMm: number; qty: number }>;
@@ -599,6 +602,7 @@ export function optimizeCuts(
     stockMm: number;
     kerf: number;
     tolerance: number;
+    offcutId?: string;
   }> = [];
 
   for (const [profileId, profileCuts] of cutsByProfile) {
@@ -617,10 +621,9 @@ export function optimizeCuts(
     pieces.sort((a, b) => b.lenWithLoss - a.lenWithLoss);
 
     // Seed with offcuts as initial bars
-    const seededBars: number[] = profileOffcuts
-      .filter(o => o >= Math.min(...pieces.map(p => p.lenWithLoss), 9999))
-      .map(o => o);
-    const barRemaining: number[] = [...seededBars];
+    const minPieceLen = Math.min(...pieces.map(p => p.lenWithLoss), 9999);
+    const seededBars = profileOffcuts.filter(o => o.lengthMm >= minPieceLen);
+    const barRemaining: number[] = seededBars.map(o => o.lengthMm);
     const barCuts: Array<Array<{ lengthMm: number; qty: number }>> = seededBars.map(() => []);
 
     let offcutReuse = 0;
@@ -655,30 +658,45 @@ export function optimizeCuts(
       }
     }
 
-    const barsUsed = barRemaining.length;
-    totalBarsUsed += barsUsed;
+    // Ignore seeded offcuts that received zero cuts so unused inventory isn't
+    // counted as consumed stock or waste.
+    let usedSeededCount = 0;
+    let usedNewCount = 0;
+    for (let i = 0; i < barRemaining.length; i++) {
+      if ((barCuts[i] || []).length === 0) continue;
+      if (i < seededBars.length) {
+        usedSeededCount++;
+        const seeded = seededBars[i];
+        if (seeded.id) consumedOffcutIds.add(seeded.id);
+        totalStockMm += seeded.lengthMm;
+        totalWasteMm += Math.max(0, barRemaining[i] || 0);
+      } else {
+        usedNewCount++;
+        totalStockMm += stockLen;
+        totalWasteMm += Math.max(0, barRemaining[i] || 0) + Math.max(0, tolerance);
+      }
+      allBars.push({
+        profileId,
+        cuts: barCuts[i],
+        offcut: barRemaining[i],
+        wastePct: barRemaining[i] >= 0 ? (barRemaining[i] / stockLen) * 100 : 0,
+        stockMm: stockLen,
+        kerf,
+        tolerance,
+        ...(i < seededBars.length && seededBars[i].id ? { offcutId: seededBars[i].id } : {}),
+      });
+    }
+    totalBarsUsed += usedSeededCount + usedNewCount;
     totalOffcutReuse += offcutReuse;
-
-    const totalStock = seededBars.reduce((s, v) => s + v, 0) + Math.max(0, barsUsed - seededBars.length) * stockLen;
-    const waste = Math.max(0, seededBars.reduce((s, _, i) => s + Math.max(0, barRemaining[i] || 0), 0)
-      + barRemaining.slice(seededBars.length).reduce((s, v) => s + Math.max(0, v) + Math.max(0, tolerance), 0));
-    totalWasteMm += waste;
-    totalStockMm += totalStock;
-
-    const barsDetail = barRemaining.map((rem, i) => ({
-      profileId,
-      cuts: barCuts[i] || [],
-      offcut: rem,
-      wastePct: rem >= 0 ? (rem / stockLen) * 100 : 0,
-      stockMm: stockLen,
-      kerf,
-      tolerance,
-    }));
-
-    allBars.push(...barsDetail);
   }
 
   const wastePct = totalStockMm ? (totalWasteMm / totalStockMm) * 100 : 0;
 
-  return { bars: allBars, barsUsed: totalBarsUsed, wastePct, offcutReuse: totalOffcutReuse };
+  return {
+    bars: allBars,
+    barsUsed: totalBarsUsed,
+    wastePct,
+    offcutReuse: totalOffcutReuse,
+    consumedOffcutIds: Array.from(consumedOffcutIds),
+  };
 }

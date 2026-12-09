@@ -108,10 +108,16 @@ export default function BuilderClient() {
           return Number.isFinite(n) ? n : fallback;
         };
         if (elements.length) {
+          // Migration 054 seeds Profile Cost (0.9), RI Cost (1), and Glass Cost (1)
+          // as Eva formula multipliers (<= 10), not Rs/mm or Rs/sqm unit rates.
+          const unitOrMultiplier = (name: string, baseRate: number) => {
+            const v = rate(name, 1);
+            return v > 10 ? v : baseRate * v;
+          };
           const pricing: BomPricing = {
-            profileRatePerMm: rate("Profile Cost", 0.9) / 1,
-            riRatePerMm: rate("RI Cost", 1) / 1,
-            glassRatePerSqm: rate("Glass Cost", 850),
+            profileRatePerMm: unitOrMultiplier("Profile Cost", 0.85),
+            riRatePerMm: unitOrMultiplier("RI Cost", 0.45),
+            glassRatePerSqm: unitOrMultiplier("Glass Cost", 850),
             profileWastagePct: rate("Profile Wastage", 0.9),
             riWastagePct: rate("RI Wastage", 5),
             glassWastagePct: rate("Glass Wastage", 5),
