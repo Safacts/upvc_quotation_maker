@@ -224,6 +224,16 @@ describe("quotation PDF customizer", () => {
     expect(document.querySelectorAll(".vc-pdf-resize-row-header")).toHaveLength(2);
     expect(document.querySelectorAll(".vc-pdf-resize-row-data")).toHaveLength(2);
     expect(document.querySelectorAll(".vc-pdf-resize-row-field")).toHaveLength(3);
+    const fieldHeightInput = document.querySelector<HTMLInputElement>('input[type="number"][min="18"][max="120"]');
+    const fieldHeightHandle = document.querySelector<HTMLButtonElement>(".vc-pdf-resize-row-field");
+    expect(fieldHeightInput).not.toBeNull();
+    expect(fieldHeightHandle).not.toBeNull();
+    const beforeFieldHeight = Number(fieldHeightInput!.value);
+    fireEvent.pointerDown(fieldHeightHandle!, { pointerId: 99, clientY: 0 });
+    fireEvent.pointerMove(window, { pointerId: 99, clientY: 40 });
+    await waitFor(() => expect(Number(fieldHeightInput!.value)).toBeGreaterThan(beforeFieldHeight));
+    fireEvent.pointerUp(window, { pointerId: 99 });
+    expect(document.querySelector<HTMLElement>(".vc-pdf-detail-grid > div")?.style.minHeight).toBe(`${fieldHeightInput!.value}px`);
     expect(document.querySelectorAll('input[type="range"]')).toHaveLength(renderedGroups.reduce((sum, [, columns]) => sum + columns.length, 0));
     expect(document.querySelectorAll('input[type="range"][min="0.25"][max="20"]')).toHaveLength(renderedGroups.reduce((sum, [, columns]) => sum + columns.length, 0));
 
