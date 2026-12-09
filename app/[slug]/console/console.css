@@ -3152,6 +3152,10 @@ textarea.vc-cell-input {
   bottom: 0;
 }
 
+.vc-pdf-resize-row-field {
+  bottom: 0;
+}
+
 .vc-pdf-total-strip {
   display: flex;
   justify-content: space-between;
@@ -3241,6 +3245,10 @@ textarea.vc-cell-input {
   color: var(--vc-text-dim);
   font-size: 10px;
   font-weight: 700;
+}
+
+.vc-pdf-signatures.vc-pdf-resizable-grid {
+  position: relative;
 }
 
 .vc-pdf-preview-foot {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Plus, Search, Download, SlidersHorizontal } from "lucide-react";
+import { Plus, Search, Download, SlidersHorizontal, Pencil, Trash2, Save, X } from "lucide-react";
 import { DataGrid } from "../_components/DataGrid";
 import { useConsole, useConsoleStatus, useConsoleAction } from "../ConsoleShell";
 import { ScreenConfigDialog } from "../_components/ScreenConfigDialog";
@@ -65,6 +65,11 @@ export default function ProductsClient() {
     unit: "SFT",
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<Row | null>(null);
+  const [activeTab, setActiveTab] = useState<"products" | "profiles" | "price">("products");
+  const [profileRows, setProfileRows] = useState<any[]>([]);
+  const [priceRows, setPriceRows] = useState<any[]>([]);
+  const [catalogDraft, setCatalogDraft] = useState({ code: "", name: "", stock_mm: "6000", color: "WHITE", system: "PROMINANCE INVENTA", kind: "profile" });
 
   const [configOpen, setConfigOpen] = useState(false);
   const screen = useScreenConfig(clientId, SCREEN_ID, COLUMN_SPECS);
@@ -109,6 +114,17 @@ export default function ProductsClient() {
     void load();
   }, [load]);
 
+  const loadEvaMasters = useCallback(async () => {
+    const [profiles, prices] = await Promise.all([
+      fetch("/api/console/profile-catalog", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})),
+      fetch("/api/console/price-structures", { credentials: "same-origin" }).then((r) => r.json()).catch(() => ({})),
+    ]);
+    setProfileRows(Array.isArray(profiles?.rows) ? profiles.rows : []);
+    setPriceRows(Array.isArray(prices?.rows) ? prices.rows : []);
+  }, []);
+
+  useEffect(() => { void loadEvaMasters(); }, [loadEvaMasters]);
+
   // Autocomplete source: the categories this tenant already uses. Derived from
   // the loaded page rather than a separate DISTINCT query — at rate-card sizes
   // (tens of rows) a round trip for this would be pure overhead.
@@ -150,6 +166,34 @@ export default function ProductsClient() {
       toast(String(e?.message ?? e), "err");
     }
   }, [draft, toast, load]);
+
+  const saveProduct = useCallback(async () => {
+    if (!editing) return;
+    const res = await fetch(`/api/console/products/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(editing) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not update product", "err"); return; }
+    toast("Product updated", "ok"); setEditing(null); void load();
+  }, [editing, load, toast]);
+
+  const deleteProduct = useCallback(async (row: Row) => {
+    if (!window.confirm(`Delete ${row.name}?`)) return;
+    const res = await fetch(`/api/console/products/${row.id}`, { method: "DELETE", credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not delete product", "err"); return; }
+    toast("Product deleted", "ok"); void load();
+  }, [load, toast]);
+
+  const saveCatalog = useCallback(async () => {
+    const res = await fetch("/api/console/profile-catalog", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ ...catalogDraft, stock_mm: Number(catalogDraft.stock_mm) }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not save catalog item", "err"); return; }
+    toast("Catalog item added", "ok"); setCatalogDraft({ code: "", name: "", stock_mm: "6000", color: "WHITE", system: "PROMINANCE INVENTA", kind: "profile" }); void loadEvaMasters();
+  }, [catalogDraft, loadEvaMasters, toast]);
+
+  const patchPriceStructure = useCallback(async (structure: any, element: any, rate: string) => {
+    const res = await fetch("/api/console/price-structures", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ structure_id: structure.id, elements: [{ id: element.id, rate_text: rate }] }) });
+    if (!res.ok) toast("Could not update price element", "err"); else { toast("Price structure updated", "ok"); void loadEvaMasters(); }
+  }, [loadEvaMasters, toast]);
 
   const exportCsv = useCallback(() => {
     if (!rows.length) {
@@ -248,6 +292,9 @@ export default function ProductsClient() {
             />
           </div>
           <div style={{ flex: 1 }} />
+          <div style={{ display: "flex", gap: 4 }}>
+            {(["products", "profiles", "price"] as const).map((tab) => <button key={tab} type="button" className={`vc-btn vc-btn-sm ${activeTab === tab ? "vc-btn-primary" : ""}`} onClick={() => setActiveTab(tab)}>{tab === "products" ? "Rate Card" : tab === "profiles" ? "Profile / RI / Hardware" : "20-Step Price"}</button>)}
+          </div>
           <button
             type="button"
             className="vc-btn"
@@ -354,11 +401,12 @@ export default function ProductsClient() {
           </div>
         )}
 
-        <DataGrid<Row>
+        {activeTab === "products" && <DataGrid<Row>
           data={rows}
           columns={columns}
           density={screen.config.density}
           getRowId={(r) => r.id}
+          onRowActivate={(r) => setEditing({ ...r })}
           loading={loading}
           emptyTitle={debounced ? "No matching products" : "Your rate card is empty"}
           emptyHint={
@@ -367,7 +415,20 @@ export default function ProductsClient() {
               : "Add the items you quote most often — they become one-click line items."
           }
           maxHeight="calc(100vh - 230px)"
-        />
+        />}
+
+        {activeTab === "profiles" && <div style={{ padding: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1.5fr 100px 120px 1.5fr 110px auto", gap: 6, marginBottom: 10 }}>
+            {(["code", "name", "stock_mm", "color", "system"] as const).map((key) => <input key={key} className="vc-input" placeholder={key.replace("_", " ")} value={(catalogDraft as any)[key]} onChange={(e) => setCatalogDraft({ ...catalogDraft, [key]: e.target.value })} />)}
+            <select className="vc-select" value={catalogDraft.kind} onChange={(e) => setCatalogDraft({ ...catalogDraft, kind: e.target.value })}>{["profile", "ri", "hardware", "glass"].map((k) => <option key={k}>{k}</option>)}</select>
+            <button type="button" className="vc-btn vc-btn-primary" onClick={() => void saveCatalog()}><Plus size={12} /> Add</button>
+          </div>
+          <div className="vc-grid-wrap" style={{ maxHeight: "calc(100vh - 290px)" }}><table className="vc-table"><thead><tr><th>Code</th><th>Name</th><th>System</th><th>Kind</th><th className="vc-num">Stock</th><th>Colour</th></tr></thead><tbody>{profileRows.map((p) => <tr key={p.id}><td><code>{p.code}</code></td><td>{p.name}</td><td>{p.system}</td><td>{p.kind}</td><td className="vc-num">{p.stock_mm} mm</td><td>{p.color}</td></tr>)}</tbody></table></div>
+        </div>}
+
+        {activeTab === "price" && <div style={{ padding: 12 }}><div style={{ fontSize: 11.5, color: "var(--vc-text-dim)", marginBottom: 8 }}>Tenant-editable rates drive the Builder calculation. Changes are scoped to this client.</div>{priceRows.map((structure) => <div key={structure.id} className="vc-card" style={{ marginBottom: 10 }}><div className="vc-card-head"><b>{structure.name}</b><span>{structure.elements?.length || 0} steps</span></div><table className="vc-table"><thead><tr><th>#</th><th>Cost head</th><th>Formula</th><th className="vc-num">Rate</th><th>Quote</th></tr></thead><tbody>{(structure.elements || []).map((element: any) => <tr key={element.id}><td>{element.ord}</td><td>{element.name}</td><td><code>{element.formula}</code></td><td className="vc-num"><input className="vc-input vc-num" style={{ width: 90 }} defaultValue={element.rate_text} onBlur={(e) => { if (e.target.value !== element.rate_text) void patchPriceStructure(structure, element, e.target.value); }} /></td><td>{element.show_in_quote ? "Yes" : "No"}</td></tr>)}</tbody></table></div>)}</div>}
+
+        {editing && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "grid", placeItems: "center", zIndex: 20 }}><div className="vc-card" style={{ width: "min(520px, calc(100vw - 24px))", padding: 14 }}><div className="vc-card-head"><b>Edit product</b><button type="button" className="vc-icon-btn" onClick={() => setEditing(null)}><X size={14} /></button></div><div style={{ display: "grid", gap: 8, paddingTop: 10 }}>{(["name", "category", "description", "price", "unit"] as const).map((key) => <input key={key} className="vc-input" value={(editing as any)[key] ?? ""} onChange={(e) => setEditing({ ...editing, [key]: key === "price" ? Number(e.target.value) || 0 : e.target.value })} />)}<div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}><button type="button" className="vc-btn" onClick={() => void deleteProduct(editing)}><Trash2 size={12} /> Delete</button><button type="button" className="vc-btn vc-btn-primary" onClick={() => void saveProduct()}><Save size={12} /> Save</button></div></div></div></div>}
 
         <div className="vc-pager">
           <span>

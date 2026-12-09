@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     if (!Array.isArray(owner) || owner.length === 0) return consoleJson({ error: "Not found" }, 404);
     const rows = await supaGet("quotation_revisions", {
       quotation_id: "eq." + qid,
-      select: "id,revision_number,created_at",
+      select: "id,revision_number,snapshot,created_at",
       order: "revision_number.desc",
     });
     return consoleJson({ rows: Array.isArray(rows) ? rows : [] });
