@@ -101,7 +101,7 @@ export async function GET(request: NextRequest) {
       {
         client_id: "eq." + gate.clientId,
         and: `(date.gte.${range.from},date.lt.${range.to})`,
-        status: "eq.won",
+        status: "in.(won,approved,in_production,dispatched,installed,invoiced,paid)",
         select:
           "quote_no,date,customer_name,net_total,gst_percentage,gst_amount,grand_total",
         order: "date.asc",
