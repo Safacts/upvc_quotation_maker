@@ -3152,6 +3152,10 @@ textarea.vc-cell-input {
   bottom: 0;
 }
 
+.vc-pdf-resize-row-field {
+  bottom: 0;
+}
+
 .vc-pdf-total-strip {
   display: flex;
   justify-content: space-between;
