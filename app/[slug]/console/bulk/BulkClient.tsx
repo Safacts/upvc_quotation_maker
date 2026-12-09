@@ -91,6 +91,8 @@ export default function BulkClient() {
   const [text, setText] = useState<string>(SAMPLE_TEMPLATES["2BHK Apartment"]);
   const [rate, setRate] = useState(520);
   const [saving, setSaving] = useState(false);
+  const [customerName, setCustomerName] = useState("Bulk Site Import");
+  const [projectName, setProjectName] = useState("");
 
   const rows = useMemo(() => parseCSV(text), [text]);
 
@@ -149,15 +151,23 @@ export default function BulkClient() {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
-          customer_name: "Bulk Site Import",
+          customer_name: customerName.trim() || "Bulk Site Import",
           contact_no: "",
           address: "",
           measured_items: measured,
           unmeasured_items: [],
+          customer_id: null,
         }),
       });
       const j = await res.json().catch(() => null);
       if (!res.ok) throw new Error(j?.error || "Failed to create draft");
+
+      if (j?.id) {
+        await Promise.all(rows.map(async (r, index) => {
+          const bom = buildBom({ type: (r.type as WindowType) || "casement_double", width: r.w, height: r.h, glassSpec: r.glass, ratePerSqft: rate } as WindowConfig);
+          return fetch("/api/console/project-openings", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ project_name: projectName.trim() || "Bulk Site Import", opening_code: `${index + 1}-${r.room}`, quotation_id: j.id, window_json: { ...r, system: "PROMINANCE INVENTA CASEMENT SERIES" }, bom_json: bom }) });
+        }));
+      }
 
       toast(
         `Quotation draft created (${j?.quote_no || j?.id}) — ${totalWindows} windows • ${formatMoney(totalEst)}`,
@@ -213,6 +223,10 @@ export default function BulkClient() {
               Clear
             </button>
           </div>
+
+          {/* Rate input */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}><div className="vc-field"><label className="vc-label">Customer</label><input className="vc-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} /></div><div className="vc-field"><label className="vc-label">Project</label><input className="vc-input" value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="Site / project name" /></div></div>
+          <div className="vc-field"><label className="vc-label">Import file (.csv or tab-separated)</label><input className="vc-input" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" onChange={async (e) => { const file = e.target.files?.[0]; if (file) setText(await file.text()); }} /></div>
 
           {/* Rate input */}
           <div className="vc-field">

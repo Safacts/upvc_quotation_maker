@@ -3,7 +3,7 @@
  * Dimensions are millimetres. The tree is intentionally UI-agnostic so the
  * same design can drive the 3D preview, BOQ calculation and persistence.
  */
-export type WindowNodeKind = "window" | "frame" | "mullion" | "transom" | "panel" | "glass" | "hardware";
+export type WindowNodeKind = "window" | "frame" | "mullion" | "transom" | "panel" | "glass" | "hardware" | "reinforcement";
 
 export interface WindowTopologyNode {
   id: string;
@@ -25,6 +25,7 @@ export interface WindowTopology {
   configuration: "sliding" | "casement" | "tilt_turn" | "fixed";
   profileSystem: string;
   root: WindowTopologyNode;
+  metadata?: { glassSpec?: string; colour?: string; hardwareTier?: string; windowType?: string };
 }
 
 const n = (value: number, fallback = 0) => Number.isFinite(value) ? value : fallback;
@@ -36,6 +37,10 @@ export function createWindowTopology(input: {
   configuration?: WindowTopology["configuration"];
   profileSystem?: string;
   panelCount?: number;
+  glassSpec?: string;
+  colour?: string;
+  hardwareTier?: string;
+  windowType?: string;
 }): WindowTopology {
   const widthMm = Math.max(1, n(input.widthMm));
   const heightMm = Math.max(1, n(input.heightMm));
@@ -70,6 +75,7 @@ export function createWindowTopology(input: {
 
   return {
     version: 1, widthMm, heightMm, configuration, profileSystem,
+    metadata: { glassSpec: input.glassSpec, colour: input.colour, hardwareTier: input.hardwareTier, windowType: input.windowType },
     root: { id: "window", kind: "window", label: `${configuration} window`, widthMm, heightMm, quantity: 1, children: frameChildren },
   };
 }
@@ -84,6 +90,37 @@ export function flattenWindowTopology(topology: WindowTopology): WindowTopologyN
 export function topologyToBomWindows(topology: WindowTopology) {
   return [{
     id: topology.root.id, description: topology.root.label, width: topology.widthMm, height: topology.heightMm, units: 1,
-    topology, bom_config: { profile: { system: topology.profileSystem, type: topology.configuration, panels: topology.root.children.filter((child) => child.kind === "panel").length } },
+    topology, bom_config: { profile: { system: topology.profileSystem, type: topology.metadata?.windowType || topology.configuration, panels: topology.root.children.filter((child) => child.kind === "panel").length }, glass: { type: topology.metadata?.glassSpec || "5mm" } },
   }];
+}
+
+/** Adapter used by Builder and the 3D preview so both persist one topology shape. */
+export function topologyFromWindowConfig(input: {
+  width: number;
+  height: number;
+  type: string;
+  system?: string;
+  glassSpec?: string;
+  colour?: string;
+  hardwareTier?: string;
+}): WindowTopology {
+  const configuration: WindowTopology["configuration"] = input.type.startsWith("sliding")
+    ? "sliding"
+    : input.type === "fixed"
+      ? "fixed"
+      : input.type === "tilt_turn"
+        ? "tilt_turn"
+        : "casement";
+  const panelCount = input.type === "sliding_2track_2panel" ? 2 : input.type.includes("3panel") || input.type === "sliding_3track" ? 3 : undefined;
+  return createWindowTopology({
+    widthMm: input.width,
+    heightMm: input.height,
+    configuration,
+    profileSystem: input.system,
+    panelCount,
+    glassSpec: input.glassSpec,
+    colour: input.colour,
+    hardwareTier: input.hardwareTier,
+    windowType: input.type,
+  });
 }

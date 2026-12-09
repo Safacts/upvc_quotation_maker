@@ -65,6 +65,7 @@ export default function CustomersClient() {
   const [configOpen, setConfigOpen] = useState(false);
   const [draft, setDraft] = useState({ name: "", phone: "", email: "", company: "" });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const screen = useScreenConfig(clientId, SCREEN_ID, COLUMN_SPECS);
   const pageSize = screen.config.pageSize;
@@ -153,6 +154,21 @@ export default function CustomersClient() {
       toast(String(e?.message ?? e), "err");
     }
   }, [draft, toast, load]);
+
+  const openCustomer = useCallback(async (row: Row) => {
+    const res = await fetch(`/api/console/customers/${row.id}`, { credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not open customer", "err"); return; }
+    setSelectedCustomer({ ...data.customer, ...data, name: data.customer?.name || data.name, phone: data.customer?.phone || data.contact_no || "", email: data.customer?.email || data.email || "", company: data.customer?.company || "", address: data.customer?.address || data.address || "", gst_number: data.customer?.gst_number || data.gstin || "" });
+  }, [toast]);
+
+  const saveCustomer = useCallback(async () => {
+    if (!selectedCustomer) return;
+    const res = await fetch(`/api/console/customers/${selectedCustomer.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(selectedCustomer) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not update customer", "err"); return; }
+    toast("Customer updated", "ok"); setSelectedCustomer(null); void load();
+  }, [load, selectedCustomer, toast]);
 
   const exportCsv = useCallback(() => {
     if (!rows.length) {
@@ -373,13 +389,7 @@ export default function CustomersClient() {
           columns={columns}
           density={screen.config.density}
           getRowId={(r) => r.id}
-          onRowActivate={(r) =>
-            // Drill down: open the quotations grid filtered to this customer's
-            // name. Tally pillar #3 — Enter on any row goes somewhere useful.
-            router.push(
-              `/${slug}/console/quotations?q=${encodeURIComponent(r.phone || r.name)}`,
-            )
-          }
+          onRowActivate={(r) => void openCustomer(r)}
           loading={loading}
           emptyTitle={debounced ? "No matching customers" : "No customers yet"}
           emptyHint={
@@ -413,6 +423,8 @@ export default function CustomersClient() {
           </button>
         </div>
       </div>
+
+      {selectedCustomer && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "flex", justifyContent: "flex-end", zIndex: 20 }} onClick={() => setSelectedCustomer(null)}><div className="vc-card" style={{ width: "min(600px, 100vw)", height: "100%", overflow: "auto", padding: 14 }} onClick={(e) => e.stopPropagation()}><div className="vc-card-head"><b>Customer 360° · {selectedCustomer.name}</b><button type="button" className="vc-btn vc-btn-sm" onClick={() => setSelectedCustomer(null)}>Close</button></div><div style={{ display: "grid", gap: 8, paddingTop: 10 }}>{(["name", "phone", "email", "company", "address", "gst_number"] as const).map((key) => <input key={key} className="vc-input" placeholder={key.replace("_", " ")} value={selectedCustomer[key] || ""} onChange={(e) => setSelectedCustomer({ ...selectedCustomer, [key]: e.target.value })} />)}<div style={{ display: "flex", gap: 6 }}><button type="button" className="vc-btn vc-btn-primary" onClick={() => void saveCustomer()}>Save details</button><button type="button" className="vc-btn" onClick={() => router.push(`/${slug}/console/quotations?q=${encodeURIComponent(selectedCustomer.phone || selectedCustomer.name)}`)}>Open quotations</button></div><div className="vc-card" style={{ padding: 8 }}><b>Linked quotations ({selectedCustomer.quotations?.length || 0})</b>{(selectedCustomer.quotations || []).map((q: any) => <div key={q.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderTop: "1px solid var(--vc-border)", fontSize: 11.5 }}><span>{q.quote_no}</span><span>{q.status}</span></div>)}</div><div className="vc-card" style={{ padding: 8 }}><b>Payments · {Number(selectedCustomer.summary?.paid_total || 0).toFixed(2)}</b>{(selectedCustomer.payments || []).map((p: any) => <div key={p.id} style={{ padding: "6px 0", borderTop: "1px solid var(--vc-border)", fontSize: 11.5 }}>{p.method} · ₹{p.amount} · {p.paid_at ? formatDate(p.paid_at) : ""}</div>)}</div></div></div></div>}
 
       {configOpen && (
         <ScreenConfigDialog

@@ -16,7 +16,7 @@
  * - Optimizer returns per-bar cuts with kerf/tolerance (10mm optional)
  */
 
-import { getReinforcementForProfile, getBeadForProfile, getHardwareByTier, getMeshEntry } from "./profile-catalog";
+import { getReinforcementForProfile, getBeadForProfile, getHardwareByTier, getMeshEntry, getProfileByCode } from "./profile-catalog";
 
 export type WindowType =
   | "fixed"
@@ -29,6 +29,21 @@ export type WindowType =
   | "french"
   | "ventilator"
   | "tilt_turn";
+
+export interface BomPricing {
+  profileRatePerMm?: number;
+  riRatePerMm?: number;
+  glassRatePerSqm?: number;
+  profileWastagePct?: number;
+  riWastagePct?: number;
+  glassWastagePct?: number;
+  fabricationPerSqft?: number;
+  installationPerSqft?: number;
+  profitPct?: number;
+  transportation?: number;
+  loading?: number;
+  gstPct?: number;
+}
 
 export interface WindowConfig {
   type: WindowType;
@@ -44,6 +59,10 @@ export interface WindowConfig {
   meshType?: string;
   hardwareTier?: "basic" | "standard" | "premium";
   ratePerSqft?: number; // Rs per sft for quick price
+  projectName?: string;
+  customerId?: string;
+  projectId?: string;
+  pricing?: BomPricing;
 }
 
 export interface BomLine {
@@ -56,14 +75,15 @@ export interface BomLine {
   stockMm?: number; // stock bar length from catalog
   system?: string; // profile system name
   unitCost?: number; // for hardware/mesh
+  angle?: "45°" | "90°";
 }
 
 export interface BomResult {
   lines: BomLine[];
   totalProfileMm: number; // sum length*qty for profiles (excl reinforcement)
   totalReinforcementMm: number; // sum length*qty for reinforcement
-  cuts: Array<{ profileId: string; lengthMm: number; qty: number; stockMm: number }>;
-  glass: Array<{ w: number; h: number; qty: number; spec: string }>;
+  cuts: Array<{ profileId: string; lengthMm: number; qty: number; stockMm: number; angle?: "45°" | "90°"; label?: string }>;
+  glass: Array<{ w: number; h: number; qty: number; spec: string; label?: string; edgeAllowanceMm?: number }>;
   sqft: number;
   price: { material: number; perSqft: number; hardware: number; total: number };
   warnings: string[];
@@ -102,6 +122,7 @@ const D = {
   mullionBite: 30,
   weldLoss: 3, // per cut, 45° mitre loss
   gasketPerM: 1,
+  reinforcementEndClearance: 10,
 };
 
 function mmToSqft(w: number, h: number): number {
@@ -117,7 +138,7 @@ export function validateWindow(c: WindowConfig): string[] {
 }
 
 /** Profile code mapping by window type and system */
-function getProfileCodesForType(type: WindowType, system?: string): {
+export function getProfileCodesForType(type: WindowType, system?: string): {
   frame: string;
   sash: string;
   mullion: string;
@@ -129,10 +150,10 @@ function getProfileCodesForType(type: WindowType, system?: string): {
   mullionStock: number;
   system: string;
 } {
-  const isSliding = type.startsWith("sliding");
-  const isFrench = type === "french";
-  const isVentilator = type === "ventilator" || type === "tilt_turn";
-  const isCasement = type.startsWith("casement") || type === "fixed";
+  const selected = (system || "").toLowerCase();
+  const isSliding = type.startsWith("sliding") || selected.includes("sliding") || selected.includes("3t");
+  const isFrench = type === "french" || selected.includes("door");
+  const isVentilator = type === "ventilator" || type === "tilt_turn" || selected.includes("ventilator");
 
   // Default to PROMINANCE INVENTA series
   const slidingSystem = "PROMINANCE INVENTA SLIDING SERIES";
@@ -151,7 +172,7 @@ function getProfileCodesForType(type: WindowType, system?: string): {
       frameStock: 5800,
       sashStock: 5800,
       mullionStock: 6000,
-      system: slidingSystem,
+      system: selected.includes("sliding") ? system! : slidingSystem,
     };
   }
 
@@ -164,7 +185,7 @@ function getProfileCodesForType(type: WindowType, system?: string): {
       frameStock: 6000,
       sashStock: 5800,
       mullionStock: 6000,
-      system: doorSystem,
+      system: selected.includes("door") ? system! : doorSystem,
     };
   }
 
@@ -177,7 +198,7 @@ function getProfileCodesForType(type: WindowType, system?: string): {
       frameStock: 6000,
       sashStock: 5800,
       mullionStock: 6000,
-      system: ventilatorSystem,
+      system: selected.includes("ventilator") ? system! : ventilatorSystem,
     };
   }
 
@@ -190,7 +211,7 @@ function getProfileCodesForType(type: WindowType, system?: string): {
     frameStock: 6000,
     sashStock: 5800,
     mullionStock: 6000,
-    system: casementSystem,
+    system: selected.includes("casement") || selected.includes("60mm") ? system || casementSystem : casementSystem,
   };
 }
 
@@ -227,7 +248,17 @@ export function buildBom(c: WindowConfig): BomResult {
   const glass: BomResult["glass"] = [];
   const spec = c.glassSpec || "5mm";
 
-  const codes = getProfileCodesForType(c.type, c.system);
+  const baseCodes = getProfileCodesForType(c.type, c.system);
+  const stockFor = (code: string, fallback: number) => getProfileByCode(code)?.stockMm || fallback;
+  const codes = {
+    ...baseCodes,
+    frame: c.frameProfile || baseCodes.frame,
+    sash: c.sashProfile || baseCodes.sash,
+    mullion: c.mullionProfile || baseCodes.mullion,
+    frameStock: stockFor(c.frameProfile || baseCodes.frame, baseCodes.frameStock),
+    sashStock: stockFor(c.sashProfile || baseCodes.sash, baseCodes.sashStock),
+    mullionStock: stockFor(c.mullionProfile || baseCodes.mullion, baseCodes.mullionStock),
+  };
   const hardwareTier = c.hardwareTier ?? "standard";
 
   function push(profileId: string, label: string, len: number, qty: number, kind: BomLine["kind"] = "profile", extra?: Partial<BomLine>) {
@@ -235,12 +266,12 @@ export function buildBom(c: WindowConfig): BomResult {
     const stockMm = extra?.stockMm ?? (kind === "profile" ? 6000 : 1);
     const line: BomLine = { profileId, label, lengthMm: len, qty, kind, unit: kind === "profile" ? "mm" : kind === "reinforcement" ? "mm" : "set", stockMm, system: extra?.system, ...extra };
     lines.push(line);
-    if (kind === "profile" || kind === "reinforcement") cuts.push({ profileId, lengthMm: len, qty, stockMm });
+    if (kind === "profile" || kind === "reinforcement") cuts.push({ profileId, lengthMm: len, qty, stockMm, angle: extra?.angle, label: extra?.label || label });
   }
 
   // --- Frame (2W + 2H) ---
-  push(codes.frame, getProfileLabel(codes.frame), W, 2, "profile", { stockMm: codes.frameStock, system: codes.system });
-  push(codes.frame, getProfileLabel(codes.frame), H, 2, "profile", { stockMm: codes.frameStock, system: codes.system });
+  push(codes.frame, getProfileLabel(codes.frame), W, 2, "profile", { stockMm: codes.frameStock, system: codes.system, angle: "45°", label: "Frame width" });
+  push(codes.frame, getProfileLabel(codes.frame), H, 2, "profile", { stockMm: codes.frameStock, system: codes.system, angle: "45°", label: "Frame height" });
 
   let sashW = 0;
   let sashH = 0;
@@ -276,7 +307,7 @@ export function buildBom(c: WindowConfig): BomResult {
 
     case "casement_double": {
       // Vertical mullion
-      push(codes.mullion, getProfileLabel(codes.mullion), H - 2 * D.frameBite, 1, "profile", { stockMm: codes.mullionStock, system: codes.system });
+      push(codes.mullion, getProfileLabel(codes.mullion), H - 2 * D.frameBite, 1, "profile", { stockMm: codes.mullionStock, system: codes.system, angle: "90°", label: "Vertical mullion" });
       const sw = (W - 2 * D.frameBite - 30) / 2 + D.sashOverlap;
       const sh = H - 2 * D.frameBite + D.sashOverlap;
       sashW = Math.round(sw);
@@ -290,10 +321,10 @@ export function buildBom(c: WindowConfig): BomResult {
 
     case "casement_fixed_combo": {
       // Vertical mullion
-      push(codes.mullion, getProfileLabel(codes.mullion), H - 2 * D.frameBite, 1, "profile", { stockMm: codes.mullionStock, system: codes.system });
+      push(codes.mullion, getProfileLabel(codes.mullion), H - 2 * D.frameBite, 1, "profile", { stockMm: codes.mullionStock, system: codes.system, angle: "90°", label: "Vertical mullion" });
       // Assume left fixed (45%), right casement
       const fixedW = Math.round(W * 0.45);
-      glass.push({ w: fixedW - 2 * D.frameBite, h: H - 2 * D.frameBite, qty: 1, spec });
+      glass.push({ w: fixedW - 2 * D.frameBite, h: H - 2 * D.frameBite, qty: 1, spec, label: "Fixed pane", edgeAllowanceMm: 5 });
       const casementW = W - fixedW - D.mullionBite;
       sashW = casementW + D.sashOverlap;
       sashH = H - 2 * D.frameBite + D.sashOverlap;
@@ -332,7 +363,7 @@ export function buildBom(c: WindowConfig): BomResult {
     }
 
     case "french": {
-      push(codes.mullion, getProfileLabel(codes.mullion), H - 40, 1, "profile", { stockMm: codes.mullionStock, system: codes.system });
+      push(codes.mullion, getProfileLabel(codes.mullion), H - 40, 1, "profile", { stockMm: codes.mullionStock, system: codes.system, angle: "90°", label: "Door mullion" });
       sashW = Math.round((W - 60) / 2);
       sashH = H - 40;
       sashQty = 2;
@@ -357,23 +388,23 @@ export function buildBom(c: WindowConfig): BomResult {
 
   // --- Sash profiles ---
   if (sashQty > 0 && sashW > 0 && sashH > 0) {
-    push(codes.sash, getProfileLabel(codes.sash), sashW, sashQty * 2, "profile", { stockMm: codes.sashStock, system: codes.system });
-    push(codes.sash, getProfileLabel(codes.sash), sashH, sashQty * 2, "profile", { stockMm: codes.sashStock, system: codes.system });
+    push(codes.sash, getProfileLabel(codes.sash), sashW, sashQty * 2, "profile", { stockMm: codes.sashStock, system: codes.system, angle: "45°", label: "Sash width" });
+    push(codes.sash, getProfileLabel(codes.sash), sashH, sashQty * 2, "profile", { stockMm: codes.sashStock, system: codes.system, angle: "45°", label: "Sash height" });
   }
 
   // --- Interlock (sliding only) ---
   if (hasInterlock && codes.interlock) {
-    push(codes.interlock, getProfileLabel(codes.interlock), sashH, sashQty, "profile", { stockMm: codes.mullionStock, system: codes.system });
+    push(codes.interlock, getProfileLabel(codes.interlock), sashH, sashQty, "profile", { stockMm: codes.mullionStock, system: codes.system, angle: "90°", label: "Interlock" });
   }
 
   // --- Guide rail (sliding only) ---
   if (hasGuideRail && codes.guideRail) {
-    push(codes.guideRail, getProfileLabel(codes.guideRail), W, 2, "profile", { stockMm: 3000, system: codes.system });
+    push(codes.guideRail, getProfileLabel(codes.guideRail), W, 2, "profile", { stockMm: 3000, system: codes.system, angle: "90°", label: "Guide rail" });
   }
 
   // --- Glass ---
   if (glassQty > 0 && glassW > 0 && glassH > 0) {
-    glass.push({ w: glassW, h: glassH, qty: glassQty, spec });
+    glass.push({ w: glassW, h: glassH, qty: glassQty, spec, label: "Glass pane", edgeAllowanceMm: 5 });
   }
 
   // --- Bead (glazing bead) ---
@@ -384,26 +415,23 @@ export function buildBom(c: WindowConfig): BomResult {
     push(beadCode, getProfileLabel(beadCode), Math.round(beadLenPerPane), glassQty, "bead", { stockMm: 5800, system: codes.system });
   }
 
-  // --- Reinforcement (data-driven per profile) ---
-  // Collect all profile lines to calculate reinforcement per profile code
+  // --- Reinforcement (data-driven, one traceable cut per profile piece) ---
+  // Eva's BOQ needs the actual pieces sent to the saw, not a 0.95 * aggregate
+  // approximation. Keep each profile cut's identity and remove a small,
+  // explicit end clearance so the result remains auditable.
   const profileLines = lines.filter(l => l.kind === "profile");
-  const riByCode = new Map<string, { totalMm: number; riCode: string; riLabel: string; riStock: number }>();
-
   for (const pl of profileLines) {
     const riEntry = getReinforcementForProfile(pl.profileId);
     if (!riEntry) continue;
-    const key = riEntry.code;
-    const existing = riByCode.get(key) || { totalMm: 0, riCode: riEntry.code, riLabel: riEntry.name, riStock: riEntry.stockMm };
-    existing.totalMm += pl.lengthMm * pl.qty;
-    riByCode.set(key, existing);
-  }
-
-  // Emit reinforcement lines (one per RI code)
-  for (const [, ri] of riByCode) {
-    // Reinforcement typically runs full length of profile minus weld allowances
-    // Use 95% of profile length as reinforcement length (allows for weld gaps)
-    const riLength = Math.round(ri.totalMm * 0.95);
-    push(ri.riCode, ri.riLabel, riLength, 1, "reinforcement", { stockMm: ri.riStock, unitCost: 120 }); // ~Rs 120/m for GI reinforcement
+    for (let piece = 0; piece < pl.qty; piece++) {
+      const riLength = Math.max(0, Math.round(pl.lengthMm - D.reinforcementEndClearance));
+      push(riEntry.code, `${riEntry.name} · ${pl.label}`, riLength, 1, "reinforcement", {
+        stockMm: riEntry.stockMm,
+        unitCost: 120,
+        angle: "90°",
+        label: `RI for ${pl.label}`,
+      });
+    }
   }
 
   // --- Gasket (EPDM) - perimeter based ---
@@ -419,9 +447,15 @@ export function buildBom(c: WindowConfig): BomResult {
 
   // --- Hardware (data-driven by tier and type) ---
   const hwEntries = getHardwareByTier(hardwareTier, c.type);
-  if (hwEntries.length > 0) {
-    const hw = hwEntries[0];
-    push(hw.code, hw.name, 1, hw.qtyPerWindow ?? 1, "hardware", { unitCost: hw.unitCost });
+  for (const hw of hwEntries) {
+    const parts = c.type.startsWith("sliding")
+      ? [{ suffix: "ROLLER", label: "Sliding rollers", qty: 2, share: 0.42 }, { suffix: "HANDLE", label: "Sliding handle", qty: 1, share: 0.23 }, { suffix: "LOCK", label: "Sliding lock", qty: 1, share: 0.35 }]
+      : c.type === "french"
+        ? [{ suffix: "HANDLE", label: "French door handles", qty: 2, share: 0.35 }, { suffix: "HINGE", label: "French door hinges", qty: 4, share: 0.25 }, { suffix: "ESPAG", label: "French door espagnolette", qty: 2, share: 0.4 }]
+        : [{ suffix: "HANDLE", label: "Handle", qty: hw.qtyPerWindow ?? 1, share: 0.35 }, { suffix: "HINGE", label: "Hinges", qty: 2, share: 0.25 }, { suffix: "ESPAG", label: "Espagnolette / friction stay", qty: 1, share: 0.4 }];
+    for (const part of parts) {
+      push(`${hw.code}-${part.suffix}`, `${part.label} (${hardwareTier})`, 1, part.qty, "hardware", { unitCost: (hw.unitCost || 0) * part.share });
+    }
   }
 
   // --- Mesh (separate line) ---
@@ -445,24 +479,28 @@ export function buildBom(c: WindowConfig): BomResult {
   // Material cost: profile + reinforcement + bead + gasket + glass (approximate)
   // Profile cost: totalProfileMm * rate per mm (derived from ratePerSqft)
   // For now, use the existing sqft * rate for material, but break down for Eva structure
-  const profileCost = totalProfileMm * 0.85; // Rs/mm approx
-  const riCost = totalReinforcementMm * 0.45; // Rs/mm approx for GI
+  const pricing = c.pricing || {};
+  const profileCost = totalProfileMm * (pricing.profileRatePerMm ?? 0.85);
+  const riCost = totalReinforcementMm * (pricing.riRatePerMm ?? 0.45);
   const glassAreaSqm = glass.reduce((s, g) => s + (g.w * g.h / 1e6) * g.qty, 0);
-  const glassCost = glassAreaSqm * 850; // Rs/sqm for 5-12-5 DGU
+  const glassCost = glassAreaSqm * (pricing.glassRatePerSqm ?? 850);
   const beadGasketCost = lines.filter(l => l.kind === "bead" || l.kind === "gasket").reduce((s, l) => s + (l.unitCost ?? 0) * (l.lengthMm / 1000) * l.qty, 0);
 
-  const totalRawMaterial = profileCost + profileCost * 0.009 + riCost + riCost * 0.05 + hardwareCost + glassCost + glassCost * 0.05 + beadGasketCost;
-  const fabricationLabour = sqft * 70;
-  const installationLabour = sqft * 50;
+  const profileWastage = pricing.profileWastagePct ?? 0.9;
+  const riWastage = pricing.riWastagePct ?? 5;
+  const glassWastage = pricing.glassWastagePct ?? 5;
+  const totalRawMaterial = profileCost + profileCost * (profileWastage / 100) + riCost + riCost * (riWastage / 100) + hardwareCost + glassCost + glassCost * (glassWastage / 100) + beadGasketCost;
+  const fabricationLabour = sqft * (pricing.fabricationPerSqft ?? 70);
+  const installationLabour = sqft * (pricing.installationPerSqft ?? 50);
   const subTotalInclLabour = totalRawMaterial + fabricationLabour + installationLabour;
-  const profit = subTotalInclLabour * 0.60;
+  const profit = subTotalInclLabour * ((pricing.profitPct ?? 60) / 100);
   const basicValue = subTotalInclLabour + profit;
   const discount = 0;
   const subTotal = basicValue + discount;
-  const transportation = 1000;
-  const loading = 1000;
+  const transportation = pricing.transportation ?? 1000;
+  const loading = pricing.loading ?? 1000;
   const totalProjectCost = subTotal + transportation + loading;
-  const gst = totalProjectCost * 0.18;
+  const gst = totalProjectCost * ((pricing.gstPct ?? 18) / 100);
   const grandTotal = totalProjectCost + gst;
 
   const material = sqft * rate; // legacy simple calculation
@@ -479,12 +517,12 @@ export function buildBom(c: WindowConfig): BomResult {
     warnings,
     priceBreakdown: {
       profileCost,
-      profileWastage: profileCost * 0.009,
+      profileWastage: profileCost * (profileWastage / 100),
       riCost,
-      riWastage: riCost * 0.05,
+      riWastage: riCost * (riWastage / 100),
       hardwareCost,
       glassCost,
-      glassWastage: glassCost * 0.05,
+      glassWastage: glassCost * (glassWastage / 100),
       totalRawMaterial,
       fabricationLabour,
       installationLabour,
@@ -541,6 +579,12 @@ export function optimizeCuts(
   for (const o of offcuts) {
     if (!offcutsByProfile.has(o.profileId)) offcutsByProfile.set(o.profileId, []);
     offcutsByProfile.get(o.profileId)!.push(o.lengthMm);
+    if (o.profileId === "ANY") {
+      // Legacy manual entries without a code may be reused, but only after
+      // the exact-profile inventory has been considered.
+      if (!offcutsByProfile.has("__ANY__")) offcutsByProfile.set("__ANY__", []);
+      offcutsByProfile.get("__ANY__")!.push(o.lengthMm);
+    }
   }
 
   let totalBarsUsed = 0;
@@ -559,7 +603,8 @@ export function optimizeCuts(
 
   for (const [profileId, profileCuts] of cutsByProfile) {
     const stockLen = profileCuts[0]?.stockMm || defaultStockLen;
-    const profileOffcuts = offcutsByProfile.get(profileId) || [];
+    const profileOffcuts = [...(offcutsByProfile.get(profileId) || []), ...(offcutsByProfile.get("__ANY__") || [])];
+    const usableStockMm = Math.max(0, stockLen - Math.max(0, tolerance));
 
     // Expand pieces with weld loss
     type Piece = { len: number; lenWithLoss: number };
@@ -602,7 +647,10 @@ export function optimizeCuts(
           barCuts[bestIdx].push({ lengthMm: p.len, qty: 1 });
         }
       } else {
-        barRemaining.push(stockLen - p.lenWithLoss);
+        // Tolerance is a real unusable allowance on every newly opened stock
+        // bar. Kerf is charged only between adjacent cuts, never once per
+        // bar multiplied by the number of pieces in the whole job.
+        barRemaining.push(usableStockMm - p.lenWithLoss);
         barCuts.push([{ lengthMm: p.len, qty: 1 }]);
       }
     }
@@ -611,9 +659,9 @@ export function optimizeCuts(
     totalBarsUsed += barsUsed;
     totalOffcutReuse += offcutReuse;
 
-    const totalNeeded = pieces.reduce((s, v) => s + v.lenWithLoss, 0) + (barsUsed - seededBars.length) * kerf * Math.max(0, pieces.length - 1);
-    const totalStock = barsUsed * stockLen - seededBars.reduce((s, v) => s + (stockLen - v), 0);
-    const waste = Math.max(0, totalStock - totalNeeded);
+    const totalStock = seededBars.reduce((s, v) => s + v, 0) + Math.max(0, barsUsed - seededBars.length) * stockLen;
+    const waste = Math.max(0, seededBars.reduce((s, _, i) => s + Math.max(0, barRemaining[i] || 0), 0)
+      + barRemaining.slice(seededBars.length).reduce((s, v) => s + Math.max(0, v) + Math.max(0, tolerance), 0));
     totalWasteMm += waste;
     totalStockMm += totalStock;
 

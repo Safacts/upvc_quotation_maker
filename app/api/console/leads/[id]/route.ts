@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireConsoleSession, consoleJson } from "@/lib/console-auth";
-import { supaGet, supaPatch, supaDelete } from "@/lib/supabase";
+import { supaGet, supaPatch, supaDelete, supaPost } from "@/lib/supabase";
 import { z } from "zod";
 
 export const runtime = "nodejs";
@@ -53,9 +53,10 @@ const leadUpdateSchema = z.object({
     .optional(),
 });
 
-async function loadOwner(id: string): Promise<{ id: string; client_id: string } | null> {
+async function loadOwner(id: string, clientId: string): Promise<{ id: string; client_id: string } | null> {
   const rows = await supaGet("leads", {
     id: "eq." + id,
+    client_id: "eq." + clientId,
     select: "id,client_id",
     limit: 1,
   });
@@ -116,7 +117,7 @@ export async function PATCH(
     if (!gate.ok) return gate.error;
     const { id } = await params;
 
-    const owner = await loadOwner(id);
+    const owner = await loadOwner(id, gate.clientId!);
     if (!owner) return consoleJson({ error: "Not found" }, 404);
     if (!gate.isAdmin && owner.client_id !== gate.clientId) {
       return consoleJson({ error: "Not found" }, 404);
@@ -160,6 +161,57 @@ export async function PATCH(
   }
 }
 
+/** POST an activity or convert the owned lead into a project. */
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const body = await request.json().catch(() => null);
+    if (!body) return consoleJson({ error: "Invalid JSON" }, 400);
+    const gate = await requireConsoleSession(request, body?.client_id);
+    if (!gate.ok) return gate.error;
+    const { id } = await params;
+    const owner = await loadOwner(id, gate.clientId!);
+    if (!owner || owner.client_id !== gate.clientId) return consoleJson({ error: "Not found" }, 404);
+    const action = String(body.action || "activity").trim().toLowerCase();
+    if (action === "convert") {
+      const projectName = String(body.project_name || body.name || "").trim().slice(0, 200);
+      if (!projectName) return consoleJson({ error: "project_name required" }, 400);
+      const inserted = await supaPost("projects", {
+        client_id: gate.clientId,
+        project_name: projectName,
+        lead_id: id,
+        order_id: null,
+        status: "planning",
+        start_date: null,
+        end_date: null,
+        budget: Number(body.budget) || 0,
+        actual_cost: 0,
+        progress: 0,
+        notes: "Converted from CRM lead",
+      });
+      const project = Array.isArray(inserted) ? inserted[0] : inserted;
+      await supaPatch("leads", { id: "eq." + id, client_id: "eq." + gate.clientId }, { status: "qualified" });
+      return consoleJson({ project }, 201);
+    }
+    const type = String(body.type || "note").trim().slice(0, 40) || "note";
+    const description = String(body.description || "").trim().slice(0, 2000);
+    if (!description) return consoleJson({ error: "description required" }, 400);
+    const inserted = await supaPost("lead_activities", {
+      client_id: gate.clientId,
+      lead_id: id,
+      type,
+      description,
+      outcome: String(body.outcome || "").trim().slice(0, 500),
+      next_followup: body.next_followup || null,
+    });
+    return consoleJson({ activity: Array.isArray(inserted) ? inserted[0] : inserted }, 201);
+  } catch (e: any) {
+    return consoleJson({ error: String(e?.message ?? e) }, 500);
+  }
+}
+
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -169,7 +221,7 @@ export async function DELETE(
     if (!gate.ok) return gate.error;
     const { id } = await params;
 
-    const owner = await loadOwner(id);
+    const owner = await loadOwner(id, gate.clientId!);
     if (!owner) return consoleJson({ error: "Not found" }, 404);
     if (!gate.isAdmin && owner.client_id !== gate.clientId) {
       return consoleJson({ error: "Not found" }, 404);

@@ -25,6 +25,8 @@ import {
   formatDate,
   formatAmount,
   toDateInputValue,
+  toCsv,
+  downloadFile,
 } from "@/lib/console-format";
 
 /**
@@ -147,7 +149,18 @@ export default function ReportsClient() {
           .filter(Boolean);
 
         if (ids.length === 0) {
-          toast("No rows to export", "err");
+          const rows = Array.isArray(data?.rows) ? data.rows : [];
+          if (!rows.length) { toast("No rows to export", "err"); return; }
+          const keys: string[] = [...new Set(rows.flatMap((row: any) => Object.keys(row)) as string[])];
+          const csv = toCsv(keys, rows.map((row: any) => keys.map((key: string) => row[key] ?? "")));
+          const ext = format === "xlsx" ? "xls" : format === "tally_xml" ? "xml" : "csv";
+          if (format === "tally_xml") {
+            const xml = `<?xml version="1.0" encoding="UTF-8"?><ENVELOPE><BODY><REPORT name="${report}">${rows.map((row: any) => `<ROW>${keys.map((key: string) => { const safeKey = key.replace(/[^A-Za-z0-9_]/g, "_"); return `<${safeKey}>${String(row[key] ?? "").replace(/[<>&]/g, "")}</${safeKey}>`; }).join("")}</ROW>`).join("")}</REPORT></BODY></ENVELOPE>`;
+            downloadFile(`${report}_export.${ext}`, xml);
+          } else {
+            downloadFile(`${report}_export.${ext}`, csv);
+          }
+          toast(`Exported ${rows.length} grouped rows as ${format.toUpperCase()}`, "ok");
           return;
         }
 

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireConsoleSession, consoleJson, consoleError } from "@/lib/console-auth";
-import { supaGet } from "@/lib/supabase";
+import { supaGet, supaPatch } from "@/lib/supabase";
+import { customerWriteSchema } from "@/lib/console-schemas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,7 +66,22 @@ export async function GET(
       // Non-fatal: leave it empty.
     }
 
+    let quotations: any[] = [];
+    let payments: any[] = [];
+    try {
+      const [qRows, pRows] = await Promise.all([
+        supaGet("quotations", { client_id: "eq." + gate.clientId, customer_id: "eq." + id, deleted: "eq.false", select: "id,quote_no,status,created_at", order: "created_at.desc", limit: 50 }),
+        supaGet("payments", { client_id: "eq." + gate.clientId, customer_id: "eq." + id, select: "id,quotation_id,amount,method,paid_at,reference", order: "paid_at.desc", limit: 50 }),
+      ]);
+      quotations = Array.isArray(qRows) ? qRows : [];
+      payments = Array.isArray(pRows) ? pRows : [];
+    } catch {}
+
     return consoleJson({
+      customer: c,
+      quotations,
+      payments,
+      summary: { quotation_count: quotations.length, payment_count: payments.length, paid_total: payments.reduce((s: number, p: any) => s + (Number(p.amount) || 0), 0) },
       id: c.id,
       name: c.name || "",
       contact_no: c.phone || "",
@@ -77,4 +93,38 @@ export async function GET(
   } catch (e: any) {
     return consoleError(String(e?.message ?? e));
   }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const body = await request.json().catch(() => null);
+    if (!body) return consoleError("Invalid JSON", 400);
+    const gate = await requireConsoleSession(request, body?.client_id);
+    if (!gate.ok) return gate.error;
+    const { id } = await params;
+    const owner = await supaGet("customers", { id: "eq." + id, client_id: "eq." + gate.clientId, soft_deleted: "eq.false", select: "id", limit: 1 });
+    if (!Array.isArray(owner) || !owner.length) return consoleError("Not found", 404);
+    const parsed = customerWriteSchema.partial().safeParse(body);
+    if (!parsed.success) return consoleError("Validation failed", 400);
+    const patch: any = { ...parsed.data }; delete patch.client_id; delete patch.id;
+    if (!Object.keys(patch).length) return consoleError("No fields to update", 400);
+    await supaPatch("customers", { id: "eq." + id, client_id: "eq." + gate.clientId, soft_deleted: "eq.false" }, patch);
+    return consoleJson({ ok: true, id });
+  } catch (e: any) { return consoleError(String(e?.message ?? e)); }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const gate = await requireConsoleSession(request);
+    if (!gate.ok) return gate.error;
+    const { id } = await params;
+    await supaPatch("customers", { id: "eq." + id, client_id: "eq." + gate.clientId, soft_deleted: "eq.false" }, { soft_deleted: true });
+    return consoleJson({ ok: true, id });
+  } catch (e: any) { return consoleError(String(e?.message ?? e)); }
 }

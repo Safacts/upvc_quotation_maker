@@ -46,6 +46,9 @@ export default function MoneyClient() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "overdue" | "current">("all");
+  const [paymentRow, setPaymentRow] = useState<Row | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("upi");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,6 +163,14 @@ export default function MoneyClient() {
     downloadFile(`receivables-${new Date().toISOString().slice(0, 10)}.csv`, csv);
     toast(`Exported ${filtered.length} customer accounts`, "ok");
   }, [filtered, toast]);
+
+  const recordPayment = useCallback(async () => {
+    if (!paymentRow || !(Number(paymentAmount) > 0)) { toast("Enter a payment amount", "err"); return; }
+    const res = await fetch("/api/console/payments", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ customer_id: paymentRow.customer_id, customer_name: paymentRow.customer_name, amount: Number(paymentAmount), method: paymentMethod, quotation_id: null, reference: "", note: "Recorded from Money dashboard" }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not record payment", "err"); return; }
+    toast("Payment recorded", "ok"); setPaymentRow(null); setPaymentAmount(""); void load();
+  }, [load, paymentAmount, paymentMethod, paymentRow, toast]);
 
   // Status bar integration
   useConsoleStatus({
@@ -412,6 +423,7 @@ export default function MoneyClient() {
                           >
                             <Copy size={11} /> Copy
                           </button>
+                          <button type="button" className="vc-btn vc-btn-sm" onClick={() => setPaymentRow(r)} title="Record a payment received from this customer">Record payment</button>
                           {cleanPhone ? (
                             <a
                               href={`https://wa.me/${waNumber}?text=${encodeURIComponent(reminderText(r))}`}
@@ -433,6 +445,7 @@ export default function MoneyClient() {
           </table>
         </div>
       </div>
+      {paymentRow && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "grid", placeItems: "center", zIndex: 20 }}><div className="vc-card" style={{ width: "min(420px, calc(100vw - 24px))", padding: 14 }}><div className="vc-card-head"><b>Record payment · {paymentRow.customer_name}</b><button type="button" className="vc-btn vc-btn-sm" onClick={() => setPaymentRow(null)}>Close</button></div><div style={{ display: "grid", gap: 8, paddingTop: 10 }}><input className="vc-input vc-num" placeholder="Amount (₹)" inputMode="decimal" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} /><select className="vc-select" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>{["upi", "cash", "bank_transfer", "card", "cheque", "other"].map((m) => <option key={m}>{m}</option>)}</select><button type="button" className="vc-btn vc-btn-primary" onClick={() => void recordPayment()}>Save payment</button></div></div></div>}
     </div>
   );
 }

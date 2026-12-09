@@ -83,6 +83,8 @@ export default function ProjectsClient() {
     end_date: "",
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [selectedProject, setSelectedProject] = useState<any>(null);
+  const [globalGlass, setGlobalGlass] = useState("");
 
   const screen = useScreenConfig(clientId, SCREEN_ID, COLUMN_SPECS);
   const pageSize = screen.config.pageSize;
@@ -182,6 +184,30 @@ export default function ProjectsClient() {
       toast(String(e?.message ?? e), "err");
     }
   }, [draft, toast, load]);
+
+  const openProject = useCallback(async (row: Row) => {
+    const res = await fetch(`/api/console/projects/${row.id}`, { credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not open project", "err"); return; }
+    setSelectedProject({ ...data, project: data.project || row });
+  }, [toast]);
+
+  const updateProject = useCallback(async (patch: Record<string, any>) => {
+    if (!selectedProject?.project?.id) return;
+    const res = await fetch(`/api/console/projects/${selectedProject.project.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(patch) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not update project", "err"); return; }
+    setSelectedProject((current: any) => ({ ...current, project: { ...current.project, ...patch } })); void load(); toast("Project updated", "ok");
+  }, [load, selectedProject, toast]);
+
+  const applyGlobalEdit = useCallback(async () => {
+    if (!selectedProject?.project?.project_name || !globalGlass.trim()) return;
+    const openings = Array.isArray(selectedProject.openings) ? selectedProject.openings : [];
+    const res = await fetch("/api/console/project-openings", { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ project_name: selectedProject.project.project_name, opening_ids: openings.map((o: any) => o.id), updates: { glassSpec: globalGlass } }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not apply global edit", "err"); return; }
+    toast(`Updated ${data.updated || 0} openings`, "ok"); setGlobalGlass(""); void openProject({ ...selectedProject.project });
+  }, [globalGlass, openProject, selectedProject, toast]);
 
   const exportCsv = useCallback(() => {
     if (!rows.length) {
@@ -502,6 +528,7 @@ export default function ProjectsClient() {
           columns={columns}
           density={screen.config.density}
           getRowId={(r) => r.id}
+          onRowActivate={(r) => void openProject(r)}
           loading={loading}
           emptyTitle={debounced || statusFilter ? "No matching projects" : "No projects yet"}
           emptyHint={debounced || statusFilter ? "Try clearing the search or status filter." : "Press Alt+N to create your first project."}
@@ -531,6 +558,8 @@ export default function ProjectsClient() {
           </button>
         </div>
       </div>
+
+      {selectedProject && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "flex", justifyContent: "flex-end", zIndex: 20 }} onClick={() => setSelectedProject(null)}><div className="vc-card" style={{ width: "min(700px, 100vw)", height: "100%", overflow: "auto", padding: 14 }} onClick={(e) => e.stopPropagation()}><div className="vc-card-head"><b>{selectedProject.project?.project_name} · Project BOQ</b><button type="button" className="vc-btn vc-btn-sm" onClick={() => setSelectedProject(null)}>Close</button></div><div style={{ display: "grid", gap: 9, paddingTop: 10 }}><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}><select className="vc-select" value={selectedProject.project?.status || "planning"} onChange={(e) => void updateProject({ status: e.target.value })}>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select><input className="vc-input vc-num" value={selectedProject.project?.progress ?? 0} onChange={(e) => void updateProject({ progress: Number(e.target.value) || 0 })} placeholder="Progress %" /></div><div style={{ display: "flex", gap: 6 }}><input className="vc-input" value={globalGlass} onChange={(e) => setGlobalGlass(e.target.value)} placeholder="Global glass update (e.g. 6-12-6 DGU)" /><button type="button" className="vc-btn vc-btn-primary" onClick={() => void applyGlobalEdit()}>Apply to all openings</button></div><div className="vc-card" style={{ padding: 9 }}><b>Merged BOQ</b>{Object.entries(selectedProject.merged_bom || {}).map(([code, value]: any) => <div key={code} style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--vc-border)", padding: "6px 0", fontSize: 11.5 }}><span>{code}</span><span>{value.qty} pcs · {(value.totalMm / 1000).toFixed(2)} m</span></div>)}{!Object.keys(selectedProject.merged_bom || {}).length && <div style={{ color: "var(--vc-text-dim)", paddingTop: 8 }}>No saved opening BOMs yet.</div>}</div><div className="vc-card" style={{ padding: 9 }}><b>Openings ({selectedProject.openings?.length || 0})</b>{(selectedProject.openings || []).map((o: any) => <div key={o.id} style={{ borderTop: "1px solid var(--vc-border)", padding: "6px 0", fontSize: 11.5 }}>{o.opening_code} · {o.window_json?.type || "window"} · {o.window_json?.width || "?"} × {o.window_json?.height || "?"} mm · {o.window_json?.glassSpec || "glass"}</div>)}</div></div></div></div>}
 
       {configOpen && (
         <ScreenConfigDialog
