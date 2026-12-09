@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
     }
 
     const result = await supaPost("rpc/get_next_gst_invoice_number", {
-      p_client_id: clientId,
+      cid: clientId,
     });
 
     const invoiceNumber =
