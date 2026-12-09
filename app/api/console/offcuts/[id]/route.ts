@@ -11,9 +11,10 @@ const STATUSES = ["available", "used", "discarded"] as const;
 const DETAIL_SELECT =
   "id,cutting_list_id,profile_type,length_mm,status,location,created_at";
 
-async function loadOwner(id: string): Promise<{ id: string; client_id: string } | null> {
+async function loadOwner(id: string, clientId: string): Promise<{ id: string; client_id: string } | null> {
   const rows = await supaGet("offcuts", {
     id: "eq." + id,
+    client_id: "eq." + clientId,
     select: "id,client_id",
     limit: 1,
   });
@@ -72,7 +73,24 @@ export async function PATCH(
     if (!gate.ok) return gate.error;
     const { id } = await params;
 
-    const owner = await loadOwner(id);
+    // Migration 054 inventory uses `is_reusable` rather than the older
+    // cutting-materials `offcuts.status` model. Support both route shapes so
+    // the shop-floor UI can mark a saved rest as consumed without crossing
+    // table boundaries.
+    const inventory = await supaGet("offcut_inventory", {
+      id: "eq." + id,
+      client_id: "eq." + gate.clientId,
+      select: "id,client_id,is_reusable",
+      limit: 1,
+    });
+    if (Array.isArray(inventory) && inventory.length) {
+      const status = String(body.status || "").trim().toLowerCase();
+      if (!["available", "used", "discarded"].includes(status)) return consoleJson({ error: "Invalid status" }, 400);
+      await supaPatchSafe("offcut_inventory", { id: "eq." + id, client_id: "eq." + gate.clientId }, { is_reusable: status === "available" });
+      return consoleJson({ ok: true, id, status });
+    }
+
+    const owner = await loadOwner(id, gate.clientId!);
     if (!owner) return consoleJson({ error: "Not found" }, 404);
     if (!gate.isAdmin && owner.client_id !== gate.clientId) {
       return consoleJson({ error: "Not found" }, 404);
@@ -119,7 +137,7 @@ export async function DELETE(
     if (!gate.ok) return gate.error;
     const { id } = await params;
 
-    const owner = await loadOwner(id);
+    const owner = await loadOwner(id, gate.clientId!);
     if (!owner) return consoleJson({ error: "Not found" }, 404);
     if (!gate.isAdmin && owner.client_id !== gate.clientId) {
       return consoleJson({ error: "Not found" }, 404);

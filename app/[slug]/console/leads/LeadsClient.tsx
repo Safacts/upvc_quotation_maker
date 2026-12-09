@@ -90,6 +90,8 @@ export default function LeadsClient() {
     next_followup: "",
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [selectedLead, setSelectedLead] = useState<any>(null);
+  const [activityText, setActivityText] = useState("");
 
   const screen = useScreenConfig(clientId, SCREEN_ID, COLUMN_SPECS);
   const pageSize = screen.config.pageSize;
@@ -182,6 +184,39 @@ export default function LeadsClient() {
       toast(String(e?.message ?? e), "err");
     }
   }, [draft, toast, load]);
+
+  const openLead = useCallback(async (row: Row) => {
+    const res = await fetch(`/api/console/leads/${row.id}`, { credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not open lead", "err"); return; }
+    setSelectedLead({ ...data.lead, activities: data.activities || [] });
+  }, [toast]);
+
+  const updateSelectedLead = useCallback(async (patch: Record<string, any>) => {
+    if (!selectedLead) return;
+    const res = await fetch(`/api/console/leads/${selectedLead.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(patch) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not update lead", "err"); return; }
+    setSelectedLead((current: any) => ({ ...current, ...patch })); void load(); toast("Lead updated", "ok");
+  }, [load, selectedLead, toast]);
+
+  const addActivity = useCallback(async () => {
+    if (!selectedLead || !activityText.trim()) return;
+    const res = await fetch(`/api/console/leads/${selectedLead.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "activity", type: "note", description: activityText }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not log activity", "err"); return; }
+    setSelectedLead((current: any) => ({ ...current, activities: [data.activity, ...(current.activities || [])] })); setActivityText(""); toast("Activity logged", "ok");
+  }, [activityText, selectedLead, toast]);
+
+  const convertToProject = useCallback(async () => {
+    if (!selectedLead) return;
+    const name = window.prompt("Project name", selectedLead.company || `${selectedLead.name} project`);
+    if (!name) return;
+    const res = await fetch(`/api/console/leads/${selectedLead.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ action: "convert", project_name: name }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data?.error || "Could not convert lead", "err"); return; }
+    toast("Lead converted to project", "ok"); setSelectedLead((current: any) => ({ ...current, status: "qualified" })); void load();
+  }, [load, selectedLead, toast]);
 
   const exportCsv = useCallback(() => {
     if (!rows.length) {
@@ -492,6 +527,7 @@ export default function LeadsClient() {
           columns={columns}
           density={screen.config.density}
           getRowId={(r) => r.id}
+          onRowActivate={(r) => void openLead(r)}
           loading={loading}
           emptyTitle={debounced || statusFilter ? "No matching leads" : "No leads yet"}
           emptyHint={debounced || statusFilter ? "Try clearing the search or status filter." : "Press Alt+N to add your first lead."}
@@ -521,6 +557,8 @@ export default function LeadsClient() {
           </button>
         </div>
       </div>
+
+      {selectedLead && <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,.35)", display: "flex", justifyContent: "flex-end", zIndex: 20 }} onClick={() => setSelectedLead(null)}><div className="vc-card" style={{ width: "min(560px, 100vw)", height: "100%", overflow: "auto", padding: 14 }} onClick={(e) => e.stopPropagation()}><div className="vc-card-head"><b>{selectedLead.name || "Lead"}</b><button type="button" className="vc-btn vc-btn-sm" onClick={() => setSelectedLead(null)}>Close</button></div><div style={{ display: "grid", gap: 9, paddingTop: 10 }}><div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}><div className="vc-field"><label className="vc-label">Stage</label><select className="vc-select" value={selectedLead.status || "new"} onChange={(e) => void updateSelectedLead({ status: e.target.value })}>{LEAD_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div><div className="vc-field"><label className="vc-label">Next follow-up</label><input className="vc-input" type="date" value={selectedLead.next_followup || ""} onChange={(e) => void updateSelectedLead({ next_followup: e.target.value || null })} /></div></div><div className="vc-field"><label className="vc-label">Notes</label><textarea className="vc-input" rows={4} value={selectedLead.notes || ""} onChange={(e) => setSelectedLead({ ...selectedLead, notes: e.target.value })} onBlur={() => void updateSelectedLead({ notes: selectedLead.notes || "" })} /></div><div style={{ display: "flex", gap: 6 }}><button type="button" className="vc-btn vc-btn-primary" onClick={() => void convertToProject()}>Convert to Project</button><span style={{ fontSize: 11, color: "var(--vc-text-dim)", alignSelf: "center" }}>{selectedLead.company || selectedLead.email || selectedLead.phone}</span></div><div className="vc-field"><label className="vc-label">Log activity</label><div style={{ display: "flex", gap: 6 }}><input className="vc-input" value={activityText} onChange={(e) => setActivityText(e.target.value)} placeholder="Call outcome, site visit, follow-up..." /><button type="button" className="vc-btn" onClick={() => void addActivity()}>Add</button></div></div><div><div className="vc-label" style={{ marginBottom: 6 }}>Activity history</div>{(selectedLead.activities || []).map((a: any) => <div key={a.id} style={{ borderTop: "1px solid var(--vc-border)", padding: "7px 0", fontSize: 11.5 }}><b>{a.type}</b> · {a.description}<div style={{ color: "var(--vc-text-dim)", marginTop: 2 }}>{a.created_at ? formatDate(a.created_at) : ""}</div></div>)}</div></div></div></div>}
 
       {configOpen && (
         <ScreenConfigDialog

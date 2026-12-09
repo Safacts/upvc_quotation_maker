@@ -22,10 +22,12 @@ import {
   type WindowType,
   type BomResult,
   type BomLine,
+  type BomPricing,
 } from "@/lib/bom-engine";
 import { WindowElevationSvg } from "@/lib/window-elevation";
 import { calculateRetailPrice } from "@/lib/eva-price-structure";
 import { PROMINANCE_INVENTA_3T } from "@/lib/profile-catalog";
+import { topologyFromWindowConfig } from "@/lib/window-topology";
 
 const TYPES: Array<{ v: WindowType; label: string; elevationDesc: string }> = [
   { v: "fixed", label: "Fixed Window", elevationDesc: "Fixed Window" },
@@ -45,7 +47,7 @@ export default function BuilderClient() {
     type: "casement_double",
     width: 1800,
     height: 1400,
-    system: "60mm",
+    system: "PROMINANCE INVENTA CASEMENT SERIES",
     glassSpec: "5-12-5",
     ratePerSqft: 520,
     hardwareTier: "standard",
@@ -54,6 +56,17 @@ export default function BuilderClient() {
   const [offcuts, setOffcuts] = useState<string>(""); // comma-separated "profileId:length,profileId:length"
   const [rateOptions, setRateOptions] = useState<Array<{ name: string; price: number }>>([]);
   const [inventoryOffcuts, setInventoryOffcuts] = useState<Array<{ profileId: string; lengthMm: number }>>([]);
+  const [systems, setSystems] = useState<string[]>([
+    "PROMINANCE INVENTA SLIDING SERIES",
+    "PROMINANCE INVENTA CASEMENT SERIES",
+    "PROMINANCE INVENTA DOOR SERIES",
+    "PROMINANCE INVENTA VENTILATOR SERIES",
+  ]);
+  const [catalog, setCatalog] = useState<any[]>([]);
+  const [projectName, setProjectName] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [customerId, setCustomerId] = useState("");
+  const [customerName, setCustomerName] = useState("Walk-in (Window Builder)");
   const [activeTab, setActiveTab] = useState<"bom" | "glass" | "cuts" | "price">("bom");
 
   useEffect(() => {
@@ -74,6 +87,49 @@ export default function BuilderClient() {
       .then((j) => {
         const rows = Array.isArray(j?.rows) ? j.rows : [];
         setInventoryOffcuts(rows.map((r: any) => ({ profileId: r.profile_code, lengthMm: Number(r.length_mm) })).filter((n: any) => n.profileId && Number.isFinite(n.lengthMm) && n.lengthMm > 0).slice(0, 50));
+      })
+      .catch(() => {});
+    fetch("/api/console/profile-catalog", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((j) => {
+        const rows = Array.isArray(j?.rows) ? j.rows : [];
+        setCatalog(rows);
+        const loadedSystems: string[] = [...new Set(rows.map((r: any) => String(r.system || "").trim()).filter(Boolean) as string[])];
+        if (loadedSystems.length) setSystems((current) => [...new Set([...loadedSystems, ...current])]);
+      })
+      .catch(() => {});
+    fetch("/api/console/price-structures", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((j) => {
+        const elements = Array.isArray(j?.rows?.[0]?.elements) ? j.rows[0].elements : [];
+        const rate = (name: string, fallback: number) => {
+          const found = elements.find((e: any) => String(e.name).toLowerCase() === name.toLowerCase());
+          const n = Number(found?.rate_text);
+          return Number.isFinite(n) ? n : fallback;
+        };
+        if (elements.length) {
+          // Migration 054 seeds Profile Cost (0.9), RI Cost (1), and Glass Cost (1)
+          // as Eva formula multipliers (<= 10), not Rs/mm or Rs/sqm unit rates.
+          const unitOrMultiplier = (name: string, baseRate: number) => {
+            const v = rate(name, 1);
+            return v > 10 ? v : baseRate * v;
+          };
+          const pricing: BomPricing = {
+            profileRatePerMm: unitOrMultiplier("Profile Cost", 0.85),
+            riRatePerMm: unitOrMultiplier("RI Cost", 0.45),
+            glassRatePerSqm: unitOrMultiplier("Glass Cost", 850),
+            profileWastagePct: rate("Profile Wastage", 0.9),
+            riWastagePct: rate("RI Wastage", 5),
+            glassWastagePct: rate("Glass Wastage", 5),
+            fabricationPerSqft: rate("Fabrication Labour", 70),
+            installationPerSqft: rate("Installation Labour", 50),
+            profitPct: rate("Profit", 60),
+            transportation: rate("Transportation Cost", 1000),
+            loading: rate("Loading And Unloading", 1000),
+            gstPct: rate("GST", 18),
+          };
+          setCfg((current) => ({ ...current, pricing }));
+        }
       })
       .catch(() => {});
   }, []);
@@ -157,12 +213,23 @@ export default function BuilderClient() {
       return;
     }
     try {
+      const topology = topologyFromWindowConfig({
+        width: cfg.width,
+        height: cfg.height,
+        type: cfg.type,
+        system: cfg.system,
+        glassSpec: cfg.glassSpec,
+        colour: cfg.colour,
+        hardwareTier: cfg.hardwareTier,
+      });
+      const selectedProject = projectName.trim() || "Walk-in Project";
       const res = await fetch("/api/console/quotations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
-          customer_name: "Walk-in (Window Builder)",
+          customer_name: customerName.trim() || "Walk-in (Window Builder)",
+          customer_id: customerId.trim() || null,
           contact_no: "",
           address: "",
           measured_items: [
@@ -173,6 +240,11 @@ export default function BuilderClient() {
               rate: cfg.ratePerSqft ?? 520,
               description: `${currentType.label} ${cfg.width}×${cfg.height} mm (${cfg.glassSpec || "5mm"})`,
               glass: cfg.glassSpec || "5mm",
+              bom: {
+                profile: { system: cfg.system || "", color: cfg.colour || "WHITE" },
+                glass: { type: cfg.glassSpec || "5mm", thickness: cfg.glassSpec || "" },
+                hardware: bom.lines.filter((line) => line.kind === "hardware").map((line) => ({ name: line.label, quantity: line.qty })),
+              },
             },
           ],
           unmeasured_items: [
@@ -186,8 +258,10 @@ export default function BuilderClient() {
               rate: bom.price.hardware,
             },
           ],
-          window_json: cfg,
+          window_json: { ...cfg, topology },
           bom_json: bom,
+          project_name: selectedProject,
+          project_id: projectId.trim() || null,
         }),
       });
       const j = await res.json().catch(() => null);
@@ -201,7 +275,7 @@ export default function BuilderClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ project_name: "Walk-in Project", opening_code: `01-${cfg.width}x${cfg.height}`, window_json: cfg, bom_json: bom, quotation_id: j?.id || null }),
+        body: JSON.stringify({ project_name: selectedProject, project_id: projectId.trim() || null, opening_code: `01-${cfg.width}x${cfg.height}`, window_json: { ...cfg, topology }, bom_json: bom, quotation_id: j?.id || null }),
       }).catch(() => {});
       if (j?.id) {
         fetch("/api/console/revisions", {
@@ -316,6 +390,42 @@ export default function BuilderClient() {
               onChange={(e) => setCfg({ ...cfg, glassSpec: e.target.value })}
               placeholder="e.g. 5-12-5 DGU, 6mm Toughened"
             />
+          </div>
+
+          <div className="vc-field">
+            <label className="vc-label">Profile System</label>
+            <select
+              className="vc-select"
+              value={cfg.system || ""}
+              onChange={(e) => setCfg({ ...cfg, system: e.target.value })}
+            >
+              {systems.map((system) => <option key={system} value={system}>{system}</option>)}
+            </select>
+            <span style={{ fontSize: 10, color: "var(--vc-text-dim)", marginTop: 3 }}>
+              System selection drives profile codes, stock lengths and deductions.
+            </span>
+          </div>
+
+          <div style={{ borderTop: "1px solid var(--vc-border)", paddingTop: 8, display: "grid", gap: 8 }}>
+            <div style={{ fontSize: 11, fontWeight: 700 }}>Customer & Project Binding</div>
+            <div className="vc-field">
+              <label className="vc-label">Customer name</label>
+              <input className="vc-input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Walk-in or selected customer" />
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <div className="vc-field">
+                <label className="vc-label">Customer ID (optional)</label>
+                <input className="vc-input" value={customerId} onChange={(e) => setCustomerId(e.target.value)} placeholder="UUID" />
+              </div>
+              <div className="vc-field">
+                <label className="vc-label">Project name</label>
+                <input className="vc-input" value={projectName} onChange={(e) => setProjectName(e.target.value)} placeholder="e.g. Villa - Site A" />
+              </div>
+            </div>
+            <div className="vc-field">
+              <label className="vc-label">Project ID (optional)</label>
+              <input className="vc-input" value={projectId} onChange={(e) => setProjectId(e.target.value)} placeholder="Existing project UUID" />
+            </div>
           </div>
 
           {/* Rate shortcuts from Master */}
@@ -654,6 +764,7 @@ export default function BuilderClient() {
                           </span>
                           {l.stockMm && <span style={{ fontSize: 10, color: "var(--vc-text-dim)", marginLeft: 4 }}>{l.stockMm / 1000}m</span>}
                         </td>
+                        <td className="vc-num">{isProfile || isReinforcement ? `${(l.stockMm || 0).toLocaleString("en-IN")} mm` : "—"}</td>
                         <td className="vc-num">{isProfile || isReinforcement ? `${l.lengthMm.toLocaleString("en-IN")} mm` : "—"}</td>
                         <td className="vc-num">{unitQty}</td>
                         <td className="vc-num" style={{ fontWeight: 600 }}>{totalQty}</td>

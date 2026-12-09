@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
 import { requireConsoleSession, consoleJson } from "@/lib/console-auth";
-import { supaGet, supaCount, supaPost, supaGetSafe } from "@/lib/supabase";
+import { supaGet, supaCount, supaPost, supaPatch, supaGetSafe } from "@/lib/supabase";
 import { formatZodError } from "@/lib/console-schemas";
 import { z } from "zod";
+import { optimizeCuts } from "@/lib/bom-engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ const cutItemSchema = z.object({
   piece_length_mm: z.number().int().positive(),
   quantity: z.number().int().positive(),
   label: z.string().optional().default(""),
+  angle: z.union([z.literal("45°"), z.literal("90°")]).optional().default("90°"),
 });
 
 const writeSchema = z.object({
@@ -47,45 +49,11 @@ const writeSchema = z.object({
     .refine(n => n > 0, { message: "Stock length must be positive" }),
   cuts: z.array(cutItemSchema).min(1, { message: "At least one cut is required" }),
   offcuts: z.array(z.coerce.number().int().positive()).optional().default([]),
+  offcut_ids: z.array(z.string().uuid()).optional().default([]),
+  kerf_mm: z.coerce.number().int().min(0).max(20).optional().default(3),
+  tolerance_mm: z.coerce.number().int().min(0).max(100).optional().default(10),
   bar_rate: z.coerce.number().min(0).optional().default(2850),
 });
-
-function optimizeCuts(stockLengthMm: number, cuts: Array<{ piece_length_mm: number; quantity: number }>, offcuts: number[] = []): {
-  optimized_cuts: Array<{ piece_length_mm: number; quantity: number; offcut_mm: number }>;
-  wastage_percent: number;
-  bars_used: number;
-  offcut_reuse: number;
-  bars: Array<{ cuts: number[]; offcut: number }>;
-} {
-  const pieces: number[] = [];
-  for (const cut of cuts) for (let i = 0; i < cut.quantity; i++) pieces.push(cut.piece_length_mm);
-  pieces.sort((a, b) => b - a);
-  // seed with offcuts as initial bins (best-fit)
-  const bins: number[] = [];
-  const binOffcuts: number[] = [];
-  const binPieces: number[][] = [];
-  let offcutReuse = 0;
-  const seeded = offcuts.filter(o => o > 0 && o <= stockLengthMm).sort((a,b)=>b-a);
-  for (const oc of seeded) { bins.push(oc); binOffcuts.push(oc); binPieces.push([]); }
-  for (const piece of pieces) {
-    let best = -1; let bestRem = Infinity;
-    for (let i=0;i<bins.length;i++) if (binOffcuts[i] >= piece && binOffcuts[i]-piece < bestRem) { bestRem = binOffcuts[i]-piece; best=i; }
-    if (best>=0) { binOffcuts[best]-=piece; binPieces[best].push(piece); if (best < seeded.length) offcutReuse++; }
-    else { bins.push(stockLengthMm); binOffcuts.push(stockLengthMm-piece); binPieces.push([piece]); }
-  }
-  const totalStock = bins.reduce((s,_,i)=> s + (i < seeded.length ? seeded[i] : stockLengthMm),0); // seeded bars count as their length, not full stock
-  const totalOffcut = binOffcuts.reduce((s,v)=>s+v,0);
-  // wastage vs actual stock length used (offcuts are free stock)
-  const stockLenTotal = bins.length ? bins.reduce((s,_,i)=> s + (i < seeded.length ? seeded[i] : stockLengthMm),0) : 0;
-  const wastagePercent = stockLenTotal ? (totalOffcut/stockLenTotal)*100 : 0;
-  const m = new Map<number,{quantity:number;offcut_mm:number}>();
-  for (let i=0;i<binPieces.length;i++) for (const p of binPieces[i]) {
-    const e=m.get(p); if(e) e.quantity++; else m.set(p,{quantity:1,offcut_mm:binOffcuts[i]});
-  }
-  const optimized_cuts = Array.from(m.entries()).map(([piece_length_mm, d])=>({piece_length_mm, quantity:d.quantity, offcut_mm:d.offcut_mm})).sort((a,b)=>b.piece_length_mm-a.piece_length_mm);
-  const bars = binPieces.map((cuts,i)=>({cuts, offcut: binOffcuts[i]}));
-  return { optimized_cuts, wastage_percent: Math.round(wastagePercent*100)/100, bars_used: bins.length, offcut_reuse: offcutReuse, bars };
-}
 
 const LIST_SELECT =
   "id,order_id,production_order_id,profile_type,stock_length_mm,cuts,optimized_cuts,wastage_percent,status,created_at";
@@ -202,11 +170,29 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const cutsForOptimization = data.cuts.map(c => ({
-      piece_length_mm: c.piece_length_mm,
-      quantity: c.quantity,
-    }));
-    const { optimized_cuts, wastage_percent, bars_used, offcut_reuse, bars } = optimizeCuts(data.stock_length_mm, cutsForOptimization, data.offcuts || []);
+    const engineCuts = data.cuts.map(c => ({ profileId: data.profile_type, lengthMm: c.piece_length_mm, qty: c.quantity, stockMm: data.stock_length_mm }));
+    const suppliedOffcuts = (data.offcuts || []).map(lengthMm => ({ profileId: data.profile_type, lengthMm }));
+    let inventoryRows: any[] = [];
+    if (data.offcut_ids.length) {
+      inventoryRows = await supaGet("offcut_inventory", { id: "in.(" + data.offcut_ids.join(",") + ")", client_id: "eq." + gate.clientId, is_reusable: "eq.true", profile_code: "eq." + data.profile_type, select: "id,profile_code,length_mm" });
+    }
+    const optimizer = optimizeCuts(
+      engineCuts,
+      data.stock_length_mm,
+      [
+        ...suppliedOffcuts,
+        ...(Array.isArray(inventoryRows)
+          ? inventoryRows.map(r => ({ id: String(r.id), profileId: r.profile_code, lengthMm: Number(r.length_mm) }))
+          : []),
+      ],
+      data.kerf_mm,
+      data.tolerance_mm,
+    );
+    const bars = optimizer.bars.map(bar => ({ profile_type: bar.profileId, cuts: bar.cuts, offcut: bar.offcut, stock_mm: bar.stockMm, kerf_mm: bar.kerf, tolerance_mm: bar.tolerance }));
+    const optimized_cuts = optimizer.bars.flatMap((bar, barIndex) => bar.cuts.map(c => ({ ...c, bar_index: barIndex, offcut_mm: bar.offcut })));
+    const bars_used = optimizer.barsUsed;
+    const offcut_reuse = optimizer.offcutReuse;
+    const wastage_percent = Math.round(optimizer.wastePct * 100) / 100;
     const barRate = data.bar_rate || 2850;
     const wasteRs = Math.round((wastage_percent/100) * bars_used * barRate);
 
@@ -233,6 +219,10 @@ export async function POST(request: NextRequest) {
     }
     const row = Array.isArray(inserted) ? inserted[0] : inserted;
     if (!row?.id) return consoleJson({ error: "Insert failed" }, 500);
+
+    if (optimizer.consumedOffcutIds.length) {
+      await supaPatch("offcut_inventory", { id: "in.(" + optimizer.consumedOffcutIds.join(",") + ")", client_id: "eq." + gate.clientId }, { is_reusable: false }).catch(() => {});
+    }
 
     return consoleJson({ cutting_list: row, bars_used, offcut_reuse, bars, waste_rs: wasteRs, bar_rate: barRate }, 201);
   } catch (e: any) {
