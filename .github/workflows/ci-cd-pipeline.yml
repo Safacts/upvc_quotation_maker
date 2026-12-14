@@ -249,7 +249,7 @@ jobs:
   # Production promotion remains gated by Aadi's explicit approval.
   # ============================================================
   verify-production:
-    name: Verify Production (app.vitharn.com)
+    name: Verify Production (erp.vitharn.in)
     needs: [test-and-build, qa-gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -259,7 +259,7 @@ jobs:
       - name: Verify production routes
         run: |
           for route in "/" "/upvc" "/login" "/api/keepalive"; do
-            code=$(curl -L -s -o /dev/null -w "%{http_code}" "https://app.vitharn.com$route" --max-time 30)
+            code=$(curl -L -s -o /dev/null -w "%{http_code}" "https://erp.vitharn.in$route" --max-time 30)
             if [ "$code" != "200" ] && [ "$code" != "302" ] && [ "$code" != "307" ]; then
               echo "::error::Production route $route returned $code"
               exit 1

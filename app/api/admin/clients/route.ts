@@ -3,14 +3,14 @@ import { getSession } from "@/lib/session";
 import { supaGet } from "@/lib/supabase";
 
 const ALLOWED_ORIGINS = new Set([
-  "https://app.vitharn.com",
+  "https://erp.vitharn.in",
   "https://vitharn-upvc-staging.vercel.app",
   "http://localhost:3000",
   "http://localhost:3100",
 ]);
 
 function corsHeaders(origin: string | null): Record<string, string> {
-  const allowOrigin = origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://app.vitharn.com";
+  const allowOrigin = origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://erp.vitharn.in";
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Content-Type": "application/json",

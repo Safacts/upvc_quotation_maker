@@ -47,7 +47,7 @@ class ConfigLoader {
   static const Duration networkTimeout = Duration(seconds: 8);
 
   /// Origin used on mobile/desktop, where there is no `Uri.base` to inherit.
-  static const String apiOrigin = 'https://app.vitharn.com';
+  static const String apiOrigin = 'https://erp.vitharn.in';
 
   /// Cache namespace. Bump the version to invalidate an old cache *shape*
   /// rather than risk mis-parsing it into a broken brand.
@@ -196,7 +196,7 @@ class ConfigLoader {
   // ---------------------------------------------------------------------------
 
   /// Endpoint for [clientId]. Relative on web so it inherits the current origin
-  /// (localhost during `npm run dev:all`, app.vitharn.com in production) and
+  /// (localhost during `npm run dev:all`, erp.vitharn.in in production) and
   /// avoids a cross-origin preflight.
   Uri endpointFor(String clientId) {
     final path = '/api/config/${Uri.encodeComponent(clientId)}';

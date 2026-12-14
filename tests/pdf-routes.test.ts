@@ -96,7 +96,7 @@ function loginAs(session: any) {
 
 const customerA = { role: "customer", email: "a@x.com", client_id: TENANT_A };
 const customerB = { role: "customer", email: "b@x.com", client_id: TENANT_B };
-const adminSession = { role: "admin", email: "admin@vitharn.com" };
+const adminSession = { role: "admin", email: "admin@vitharn.in" };
 const signupSession = { role: "signup", email: "attacker@evil.com", signup_request_id: "9" };
 
 beforeEach(() => {

@@ -30,8 +30,8 @@ export const EMAIL_TOKENS = {
   onDarkSoft: "#9A8B7E",
   onDarkText: "#D1CAC5",
   font: "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif",
-  logoUrl: "https://app.vitharn.com/logo.png",
-  site: "https://app.vitharn.com",
+  logoUrl: "https://erp.vitharn.in/logo.png",
+  site: "https://erp.vitharn.in",
 } as const;
 
 export type EmailFactRow = [string, string];
@@ -45,7 +45,7 @@ function footer(): string {
           Vitharn ERP Services &nbsp;|&nbsp;
           <a href="mailto:vitarn.dev@gmail.com" style="color:${t.rust};text-decoration:none;">vitarn.dev@gmail.com</a>
           &nbsp;|&nbsp;
-          <a href="${t.site}" style="color:${t.rust};text-decoration:none;">app.vitharn.com</a>
+          <a href="${t.site}" style="color:${t.rust};text-decoration:none;">erp.vitharn.in</a>
         </div>
         <div style="color:${t.textMuted};font-size:11px;line-height:1.6;margin-top:8px;">
           You are receiving this email because you are a registered client of Vitharn ERP Services.<br/>

@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
 
     const searchconsole = await getSearchConsole();
 
-    const siteUrl = "https://app.vitharn.com/";
+    const siteUrl = "https://erp.vitharn.in/";
 
     const response = await searchconsole.urlInspection.index.inspect({
       inspectionUrl: url,
@@ -63,7 +63,7 @@ export async function GET() {
   return NextResponse.json({
     message: "SEO Submit API - Use POST to submit URLs",
     example: {
-      url: "https://app.vitharn.com/kprupvc/",
+      url: "https://erp.vitharn.in/kprupvc/",
     },
   });
 }

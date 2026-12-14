@@ -78,7 +78,7 @@ async function verifyTurnstile(token: string): Promise<boolean> {
   }
 }
 
-const PROD_ORIGIN = "https://app.vitharn.com";
+const PROD_ORIGIN = "https://erp.vitharn.in";
 const DEV_ORIGINS = new Set([
   "http://localhost:3000",
   "http://localhost:3100",

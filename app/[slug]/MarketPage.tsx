@@ -64,7 +64,7 @@ export default function MarketPage({ client, slug }: Props) {
   const brandName = cfg.companyName || cfg.appName || "UPVC Windows & Doors";
   const proprietor = cfg.companyProprietor || "Authorized Fabricator";
   const phone = cfg.companyContact || "+91 99890 28453";
-  const email = cfg.companyEmail || "info@vitharn.com";
+  const email = cfg.companyEmail || "info@vitharn.in";
   const address = cfg.companyAddress || "Hyderabad, Telangana, India";
   const city = cityFromAddress(address);
   const serviceArea = serviceAreaFromAddress(address);

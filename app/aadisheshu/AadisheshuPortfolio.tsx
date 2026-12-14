@@ -61,7 +61,7 @@ const PROJECTS = [
     tags: ["Django REST", "PostgreSQL", "React", "GitHub Actions", "GHCR / Watchtower"],
     metricVal: "1,700+",
     metricLabel: "Active users",
-    href: "https://aacharya.vitharn.com/",
+    href: "https://aacharya.vitharn.in/",
     accent: "tc-violet",
   },
   {
@@ -83,7 +83,7 @@ const PROJECTS = [
     tags: ["Next.js", "Flutter / Dart", "Supabase", "Vercel", "Multi-tenant"],
     metricVal: "Production",
     metricLabel: "Active customers",
-    href: "https://app.vitharn.com/",
+    href: "https://erp.vitharn.in/",
     accent: "tc-blue",
   },
 ];

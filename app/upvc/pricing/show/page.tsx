@@ -16,7 +16,7 @@ export default function PricingPage() {
             <div className="header-meta">Pricing Plan — 2026 · Valid for first 25 clients</div>
             <h1 className="header-title">Simple pricing.<br/><em>No monthly fees for first 25 clients.</em></h1>
             <div className="header-subtitle">
-              Vitharn ERP Services &nbsp;·&nbsp; <a href="https://app.vitharn.com">app.vitharn.com</a> &nbsp;·&nbsp; vitarn.dev@gmail.com
+              Vitharn ERP Services &nbsp;·&nbsp; <a href="https://erp.vitharn.in">erp.vitharn.in</a> &nbsp;·&nbsp; vitarn.dev@gmail.com
             </div>
           </div>
         </div>
@@ -151,13 +151,13 @@ export default function PricingPage() {
           <div style={{ width: 80, height: 80, background: "#f5f5f5", border: "1px solid #ddd", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto" }}>
             <span style={{ fontSize: 10, color: "#999", textAlign: "center" }}>QR<br/>Code</span>
           </div>
-          <p style={{ fontSize: 11, color: "#7a5438", marginTop: 8 }}>vitharn.com/upvc/pricing</p>
+          <p style={{ fontSize: 11, color: "#7a5438", marginTop: 8 }}>vitharn.in/upvc/pricing</p>
         </div>
 
         {/* FOOTER */}
         <div className="footer">
           <div className="footer-left">
-            Ready to start? Email us at <a href="mailto:vitarn.dev@gmail.com" style={{ color: 'var(--rust)' }}>vitarn.dev@gmail.com</a> or visit <a href="https://app.vitharn.com" style={{ color: 'var(--rust)' }}>app.vitharn.com</a>. Vitharn ERP Services — Sole Proprietorship, Hyderabad.
+            Ready to start? Email us at <a href="mailto:vitarn.dev@gmail.com" style={{ color: 'var(--rust)' }}>vitarn.dev@gmail.com</a> or visit <a href="https://erp.vitharn.in" style={{ color: 'var(--rust)' }}>erp.vitharn.in</a>. Vitharn ERP Services — Sole Proprietorship, Hyderabad.
           </div>
           <div className="footer-right">
             7-DAY FREE TRIAL AVAILABLE<br/>

@@ -33,7 +33,7 @@ class _BusinessUsersScreenState extends State<BusinessUsersScreen>
   final _gstin = TextEditingController();
   final _address = TextEditingController();
 
-  String get _baseUrl => kIsWeb ? '' : 'https://app.vitharn.com';
+  String get _baseUrl => kIsWeb ? '' : 'https://erp.vitharn.in';
   Uri _uri(String path) => Uri.parse('$_baseUrl$path');
 
   @override

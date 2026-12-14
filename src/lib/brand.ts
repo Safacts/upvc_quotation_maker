@@ -10,7 +10,7 @@ export const BRAND = {
   // email address does not. Do not "correct" this to vitharn.dev.
   email: (process.env.VITHARN_BILLING_EMAIL || "vitarn.dev@gmail.com").trim(),
   phone: (process.env.VITHARN_BILLING_PHONE || "").trim(),
-  site: "https://app.vitharn.com",
+  site: "https://erp.vitharn.in",
 } as const;
 
 // Orange monochrome ramp. Values are 0-1 RGB triples so pdf-lib can consume

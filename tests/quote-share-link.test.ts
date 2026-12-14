@@ -100,7 +100,7 @@ async function loadPdfRoute() {
 const params = { params: Promise.resolve({ id: QUOTE_ID }) };
 
 function postReq(body: unknown) {
-  return new Request(`https://app.vitharn.com/api/quotation/${QUOTE_ID}/token`, {
+  return new Request(`https://erp.vitharn.in/api/quotation/${QUOTE_ID}/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -187,7 +187,7 @@ describe("POST /api/quotation/[id]/token — the Flutter path (ROOT CAUSE #1)", 
     seedQuotation();
 
     const pub = await GET(
-      new Request(`https://app.vitharn.com/api/quotation/${QUOTE_ID}?token=${minted}`),
+      new Request(`https://erp.vitharn.in/api/quotation/${QUOTE_ID}?token=${minted}`),
       params,
     );
     expect(pub.status).toBe(200);
@@ -257,7 +257,7 @@ describe("GET /api/quotation/[id]/token — the web-cookie path still works", ()
     const { GET } = await loadTokenRoute();
     sessionValue = { role: "customer", email: "a@b.c", client_id: CLIENT_ID };
     seedQuotation();
-    const res = await GET(new Request("https://app.vitharn.com/x") as any, params);
+    const res = await GET(new Request("https://erp.vitharn.in/x") as any, params);
     expect(res.status).toBe(200);
     expect((await res.json()).token).toMatch(/^[0-9a-f]{32}$/);
   });
@@ -266,7 +266,7 @@ describe("GET /api/quotation/[id]/token — the web-cookie path still works", ()
     const { GET } = await loadTokenRoute();
     sessionValue = null;
     seedQuotation();
-    const res = await GET(new Request("https://app.vitharn.com/x") as any, params);
+    const res = await GET(new Request("https://erp.vitharn.in/x") as any, params);
     expect(res.status).toBe(401);
   });
 
@@ -274,7 +274,7 @@ describe("GET /api/quotation/[id]/token — the web-cookie path still works", ()
     const { GET } = await loadTokenRoute();
     sessionValue = { role: "customer", email: "a@b.c", client_id: OTHER_CLIENT };
     seedQuotation(CLIENT_ID);
-    const res = await GET(new Request("https://app.vitharn.com/x") as any, params);
+    const res = await GET(new Request("https://erp.vitharn.in/x") as any, params);
     expect(res.status).toBe(403);
   });
 });
@@ -283,7 +283,7 @@ describe("GET /api/quotation/[id]/token — the web-cookie path still works", ()
 describe("GET /api/quotation/[id]/pdf — real file download (ROOT CAUSE #2)", () => {
   function pdfReq(token?: string | null) {
     const qs = token === undefined ? "" : `?token=${token ?? ""}`;
-    return new Request(`https://app.vitharn.com/api/quotation/${QUOTE_ID}/pdf${qs}`);
+    return new Request(`https://erp.vitharn.in/api/quotation/${QUOTE_ID}/pdf${qs}`);
   }
 
   function seedFullPdf() {

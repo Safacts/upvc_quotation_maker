@@ -42,7 +42,7 @@ class SyncEngine with WidgetsBindingObserver {
 
   /// Base origin for the Next.js API. On web we use relative URLs so the app
   /// works on every client's custom domain and on localhost.
-  static const String _apiOrigin = 'https://app.vitharn.com';
+  static const String _apiOrigin = 'https://erp.vitharn.in';
 
   static const Duration _httpTimeout = Duration(seconds: 20);
   static const Duration _syncInterval = Duration(minutes: 5);

@@ -58,7 +58,7 @@ class PartiesScreen extends StatefulWidget {
 
 class _PartiesScreenState extends State<PartiesScreen> {
   static String get _base =>
-      kIsWeb ? Uri.base.origin : 'https://app.vitharn.com';
+      kIsWeb ? Uri.base.origin : 'https://erp.vitharn.in';
   final _search = TextEditingController();
   List<Party> _rows = [];
   bool _loading = true;

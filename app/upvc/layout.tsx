@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Vitharn UPVC — Quotation Software for UPVC Fabricators",
     description:
       "Create branded quotations in seconds. Manage customers. Get your own business website. One-time payment. No monthly fees.",
-    url: "https://app.vitharn.com/upvc",
+    url: "https://erp.vitharn.in/upvc",
     siteName: "Vitharn UPVC",
     type: "website",
     images: [
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     images: ["/og-upvc.png"],
   },
   alternates: {
-    canonical: "https://app.vitharn.com/upvc",
+    canonical: "https://erp.vitharn.in/upvc",
   },
   robots: {
     index: true,
@@ -57,7 +57,7 @@ export default function UpvcLayout({ children }: { children: React.ReactNode }) 
     operatingSystem: "Web, Android",
     description:
       "Business management software for UPVC window and door fabricators. Create branded quotations, manage customers, share via WhatsApp, and get a dedicated business website.",
-    url: "https://app.vitharn.com/upvc",
+    url: "https://erp.vitharn.in/upvc",
     offers: {
       "@type": "AggregateOffer",
       lowPrice: "25000",
@@ -68,7 +68,7 @@ export default function UpvcLayout({ children }: { children: React.ReactNode }) 
     provider: {
       "@type": "Organization",
       name: "Vitharn ERP Services",
-      url: "https://app.vitharn.com",
+      url: "https://erp.vitharn.in",
     },
     applicationSubCategory: "Quotation Management, ERP",
     featureList: [

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "KPR UPVC Windows & Door Systems | Premium Glazing Hyderabad",
   description: "Premium UPVC Windows, Doors & Architectural Glazing Solutions in Hyderabad. Specializing in Structural Glazing, Glass Facades, and ACP Cladding.",
-  alternates: { canonical: "https://app.vitharn.com/kprupvc/" },
+  alternates: { canonical: "https://erp.vitharn.in/kprupvc/" },
   robots: { index: true, follow: true },
 };
 
