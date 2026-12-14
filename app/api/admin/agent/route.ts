@@ -6,7 +6,7 @@ import Groq from "groq-sdk";
 import crypto from "crypto";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "https://app.vitharn.com",
+  "Access-Control-Allow-Origin": "https://erp.vitharn.in",
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Allow-Headers": "Content-Type",
   "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",

@@ -123,12 +123,12 @@ export async function sendWelcomeEmail(opts: {
   tempPassword: string;
 }): Promise<void> {
   const { cfg, clientId, email, tempPassword } = opts;
-  const loginUrl = "https://app.vitharn.com/upvc/login";
-  const resetUrl = `https://app.vitharn.com/upvc/login?action=reset&email=${encodeURIComponent(email)}`;
+  const loginUrl = "https://erp.vitharn.in/upvc/login";
+  const resetUrl = `https://erp.vitharn.in/upvc/login?action=reset&email=${encodeURIComponent(email)}`;
   const company = cfg.companyName || clientId;
   const appName = cfg.appName || "UPVC Quotation Maker";
-  const marketUrl = "https://app.vitharn.com/upvc/" + slugify(company);
-  const appUrl = "https://app.vitharn.com/upvc/" + slugify(appName);
+  const marketUrl = "https://erp.vitharn.in/upvc/" + slugify(company);
+  const appUrl = "https://erp.vitharn.in/upvc/" + slugify(appName);
 
   const body = `
     ${ep(`Welcome to <strong>${escapeHtml(appName)}</strong>! Your account has been created on the Vitharn UPVC Quotation Maker Portal.`)}
@@ -306,7 +306,7 @@ export async function sendSignupConfirmation(opts: {
 }): Promise<void> {
   const { email, name, companyName, submittedAt } = opts;
   const label = companyName || name || email;
-  const loginUrl = "https://app.vitharn.com/upvc/login";
+  const loginUrl = "https://erp.vitharn.in/upvc/login";
   const submittedText = submittedAt
     ? new Date(submittedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
     : "";
@@ -465,7 +465,7 @@ export async function sendThankYouEmail(opts: {
     clientName,
     clientCompany,
     loginEmail,
-    loginUrl = "https://app.vitharn.com/upvc/login",
+    loginUrl = "https://erp.vitharn.in/upvc/login",
     tempPassword,
     marketPageUrl,
     appName = "UPVC Quotation Maker",
@@ -530,7 +530,7 @@ export async function sendTrialExpiryEmail(opts: {
     clientCompany,
     daysRemaining,
     expiryDate,
-    upgradeUrl = "https://app.vitharn.com/billing",
+    upgradeUrl = "https://erp.vitharn.in/billing",
     invoiceNumber,
     amountDue,
   } = opts;

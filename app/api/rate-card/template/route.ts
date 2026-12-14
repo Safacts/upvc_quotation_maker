@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "https://app.vitharn.com",
+  "Access-Control-Allow-Origin": "https://erp.vitharn.in",
   "Access-Control-Allow-Methods": "GET,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 } as const;

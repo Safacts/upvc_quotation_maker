@@ -32,7 +32,7 @@ const renderSchema = z.object({
 
 function generateRenderUrl(clientId: string, designId: string, renderType: string): string {
   const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://app.vitharn.com";
+    process.env.NEXT_PUBLIC_SITE_URL || "https://erp.vitharn.in";
   return `${baseUrl}/render/${clientId}/${designId}/${renderType}.png`;
 }
 

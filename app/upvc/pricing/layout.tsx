@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "UPVC Software Pricing 2026 — Vitharn ERP Services",
     description: "One-time pricing for UPVC fabricators. ₹25,000 — ₹55,000. No monthly fees. Setup in 24 hours.",
-    url: "https://app.vitharn.com/upvc/pricing",
+    url: "https://erp.vitharn.in/upvc/pricing",
     siteName: "Vitharn UPVC",
     type: "website",
     images: [{ url: "/og-pricing.svg", width: 1200, height: 630, alt: "Vitharn UPVC Pricing 2026" }],

@@ -155,7 +155,7 @@ class _ProjectScreenState extends State<ProjectScreen> {
   /// Same-origin on web (browser attaches the session cookie), production on
   /// mobile — mirrors `QuoteShare.origin()`.
   static String get _apiBase =>
-      kIsWeb ? Uri.base.origin : 'https://app.vitharn.com';
+      kIsWeb ? Uri.base.origin : 'https://erp.vitharn.in';
 
   Future<Map<String, String>> _headers() async {
     // Read the tenant synchronously before any await so the lint rule stays

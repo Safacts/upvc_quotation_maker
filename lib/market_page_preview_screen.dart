@@ -44,16 +44,16 @@ class _MarketPagePreviewScreenState extends State<MarketPagePreviewScreen>
   }
 
   String get _baseUrl {
-    // Dynamic per client: the public market page lives at app.vitharn.com/<slug>
+    // Dynamic per client: the public market page lives at erp.vitharn.in/<slug>
     // where <slug> == the client id (kprupvc, venkateshwara, akshaya_upvc, ...).
     final slug = _clientId;
     if (kIsWeb) {
       final origin = Uri.base.origin;
       return origin.contains('localhost')
           ? '$origin/$slug'
-          : 'https://app.vitharn.com/$slug';
+          : 'https://erp.vitharn.in/$slug';
     }
-    return 'https://app.vitharn.com/$slug';
+    return 'https://erp.vitharn.in/$slug';
   }
 
   String get _clientId {

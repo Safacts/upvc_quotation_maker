@@ -200,7 +200,7 @@ beforeEach(() => {
 async function authReq(body: unknown) {
   const { POST } = await import("../app/api/portal_auth/route");
   const { NextRequest } = await import("next/server");
-  const req = new NextRequest("https://app.vitharn.com/api/portal_auth", {
+  const req = new NextRequest("https://erp.vitharn.in/api/portal_auth", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -500,7 +500,7 @@ describe("/api/portal_auth — session / logout / validation", () => {
   it("rejects malformed JSON with a clear 400", async () => {
     const { POST } = await import("../app/api/portal_auth/route");
     const { NextRequest } = await import("next/server");
-    const req = new NextRequest("https://app.vitharn.com/api/portal_auth", {
+    const req = new NextRequest("https://erp.vitharn.in/api/portal_auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: "{not-json",

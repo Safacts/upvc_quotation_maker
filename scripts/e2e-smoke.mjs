@@ -5,7 +5,7 @@
  * Proves the client-facing surfaces are actually up and serving the latest
  * build after a deploy, so a broken push is caught before a client calls.
  *
- * Defaults to https://app.vitharn.com; override with E2E_BASE_URL.
+ * Defaults to https://erp.vitharn.in; override with E2E_BASE_URL.
  * Run:  node scripts/e2e-smoke.mjs
  *
  * Checks (all read-only against prod):
@@ -22,7 +22,7 @@
  *
  * Exits non-zero on any failure so it can gate a release.
  */
-const BASE = (process.env.E2E_BASE_URL || "https://app.vitharn.com").replace(/\/+$/, "");
+const BASE = (process.env.E2E_BASE_URL || "https://erp.vitharn.in").replace(/\/+$/, "");
 const GOOGLE_EMAIL = process.env.E2E_GOOGLE_EMAIL || "jvenkateshupvc@gmail.com";
 const GOOGLE_CREDENTIAL = process.env.E2E_GOOGLE_CREDENTIAL || "";
 const GOOGLE_ENABLED = process.env.E2E_GOOGLE_ENABLED !== "false";

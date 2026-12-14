@@ -8,7 +8,7 @@ import 'app_state.dart';
 import 'supabase_config.dart';
 import 'utils/http_rate_card.dart';
 
-String get _apiBase => kIsWeb ? '' : 'https://app.vitharn.com';
+String get _apiBase => kIsWeb ? '' : 'https://erp.vitharn.in';
 
 class RateCardSection extends StatelessWidget {
   const RateCardSection({super.key});

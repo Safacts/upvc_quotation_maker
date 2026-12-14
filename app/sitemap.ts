@@ -4,7 +4,7 @@ import { getCachedClients, slugify } from "@/lib/slug";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = 'https://app.vitharn.com';
+  const baseUrl = 'https://erp.vitharn.in';
   
   // Static Routes
   const staticRoutes = [

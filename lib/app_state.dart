@@ -408,7 +408,7 @@ class AppState extends ChangeNotifier {
     final cfg = clientConfig;
     final url = kIsWeb
         ? '/api/save_client'
-        : 'https://app.vitharn.com/api/save_client';
+        : 'https://erp.vitharn.in/api/save_client';
     try {
       // admin_password_hash authenticates save_client. Login stores the hash
       // in FlutterSecureStorage on native (SharedPreferences on web), so read

@@ -545,7 +545,7 @@ class UpdateCheckerService {
   /// `SyncEngine`: same-origin on web, absolute on Android.
   Future<List<ContentManifestItem>> _fetchManifest(String clientId) async {
     final path = '/api/content/manifest?client_id=$clientId';
-    final url = kIsWeb ? path : 'https://app.vitharn.com$path';
+    final url = kIsWeb ? path : 'https://erp.vitharn.in$path';
 
     final response = await http.get(
       Uri.parse(url),

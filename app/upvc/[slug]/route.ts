@@ -36,7 +36,7 @@ export async function GET(
   }
   const cfg = client?.config || {};
 
-  const isVitharnHost = _request.nextUrl.hostname.includes("vitharn.com");
+  const isVitharnHost = _request.nextUrl.hostname.includes("vitharn.in");
   const umamiScript = isVitharnHost
     ? '<script defer src="https://umami.novamymentor.cloud/umami.js" data-website-id="13fc779a-eb5b-4e48-9011-f7b7b985a03d"></script>'
     : "";

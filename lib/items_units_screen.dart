@@ -52,7 +52,7 @@ class _Api {
   static String get base =>
       Uri.base.host == 'localhost' || Uri.base.host.isEmpty
           ? ''
-          : 'https://app.vitharn.com';
+          : 'https://erp.vitharn.in';
   static Future<dynamic> call(
     String path,
     AppState state, {

@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const FALLBACK_CONFIG = {
-  baseUrl: "https://app.vitharn.com",
+  baseUrl: "https://erp.vitharn.in",
   clientSlug: "",
   companyName: "Vitharn Desktop Console",
 };

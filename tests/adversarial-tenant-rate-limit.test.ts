@@ -44,7 +44,7 @@ describe("adversarial tenant and quotation isolation", () => {
   it("rejects a token minted for quote A when presented for quote B", async () => {
     tokenChain.maybeSingle.mockResolvedValue({ data: null, error: null });
     const { GET } = await import("../app/api/quotation/[id]/route");
-    const response = await GET(new Request("https://app.vitharn.com/api/quotation/quote-b?token=token-for-a"), {
+    const response = await GET(new Request("https://erp.vitharn.in/api/quotation/quote-b?token=token-for-a"), {
       params: Promise.resolve({ id: "quote-b" }),
     });
     expect(response.status).toBe(403);
@@ -55,7 +55,7 @@ describe("adversarial tenant and quotation isolation", () => {
   it("scopes customer status writes to the requested live quotation row", async () => {
     tokenChain.maybeSingle.mockResolvedValue({ data: { quotation_id: "quote-b" }, error: null });
     const { POST } = await import("../app/api/quotation/[id]/route");
-    const response = await POST(new Request("https://app.vitharn.com/api/quotation/quote-b", {
+    const response = await POST(new Request("https://erp.vitharn.in/api/quotation/quote-b", {
       method: "POST", body: JSON.stringify({ token: "token-b", action: "approve" }),
     }), { params: Promise.resolve({ id: "quote-b" }) });
     expect(response.status).toBe(200);
@@ -67,7 +67,7 @@ describe("adversarial tenant and quotation isolation", () => {
 describe("authentication rate-limit contract", () => {
   it("locks after five failures and clears after a successful login", async () => {
     const { authAttemptKey, clearAuthFailures, isAuthLocked, recordAuthFailure } = await import("../src/lib/auth-rate-limit");
-    const request = new Request("https://app.vitharn.com/api/portal_auth", { headers: { "x-forwarded-for": "203.0.113.10" } });
+    const request = new Request("https://erp.vitharn.in/api/portal_auth", { headers: { "x-forwarded-for": "203.0.113.10" } });
     const key = authAttemptKey(request, "portal", "User@Example.com");
     await clearAuthFailures(key);
     expect(key).toBe("portal:user@example.com:203.0.113.10");

@@ -13,6 +13,6 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/api/favicon/',
       },
     ],
-    sitemap: 'https://app.vitharn.com/sitemap.xml',
+    sitemap: 'https://erp.vitharn.in/sitemap.xml',
   };
 }

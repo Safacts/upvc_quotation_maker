@@ -24,7 +24,7 @@ const samples: Array<{ file: string; subject: string; html: string }> = [
           ["Temporary Password", "Demo@1234"],
           ["Free Trial Ends", "29-08-2026"],
         ]) +
-        ebutton("Open Your Portal", "https://app.vitharn.com/login") +
+        ebutton("Open Your Portal", "https://erp.vitharn.in/login") +
         epHtml(`<span style="color:#7A5030;font-size:13px;">For your security, please change this temporary password after your first login. You can also sign in with Google using the same email address.</span>`) +
         `<p style="color:#3D1F08;font-size:14px;font-weight:700;margin:22px 0 8px 0;">Getting started in 3 steps:</p>` +
         echecklist([
@@ -70,7 +70,7 @@ const samples: Array<{ file: string; subject: string; html: string }> = [
           ["Items", "6 windows · 142 sq.ft"],
           ["Total (incl. GST)", "Rs. 1,42,560.00"],
         ]) +
-        ebutton("View Quotation Online", "https://app.vitharn.com/quote/demo") +
+        ebutton("View Quotation Online", "https://erp.vitharn.in/quote/demo") +
         epHtml(
           `Prefer paper? The PDF is attached. This quotation is valid for 15 days — reply to this email with any questions or to confirm your order.<br/><br/>— Team Vitharn ERP Services`,
         ),

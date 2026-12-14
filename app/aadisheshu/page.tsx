@@ -5,12 +5,12 @@ export const metadata: Metadata = {
   title: "Aadisheshu Konga — AI Systems & Platform Infrastructure",
   description:
     "Portfolio of Aadisheshu Konga, a software engineer building applied AI products, production platforms, and resilient infrastructure.",
-  alternates: { canonical: "https://app.vitharn.com/aadisheshu" },
+  alternates: { canonical: "https://erp.vitharn.in/aadisheshu" },
   openGraph: {
     title: "Aadisheshu Konga — AI Systems & Platform Infrastructure",
     description:
       "Software engineer building applied AI products, production platforms, and resilient infrastructure.",
-    url: "https://app.vitharn.com/aadisheshu",
+    url: "https://erp.vitharn.in/aadisheshu",
     siteName: "Aadisheshu Konga",
     type: "website",
   },

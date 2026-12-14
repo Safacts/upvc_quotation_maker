@@ -139,11 +139,11 @@ async function loadRoute() {
 
 function getReq(id: string, token?: string | null) {
   const qs = token === undefined ? "" : `?token=${token ?? ""}`;
-  return new Request(`https://app.vitharn.com/api/quotation/${id}${qs}`);
+  return new Request(`https://erp.vitharn.in/api/quotation/${id}${qs}`);
 }
 
 function postReq(body: unknown) {
-  return new Request(`https://app.vitharn.com/api/quotation/${QUOTE_ID}`, {
+  return new Request(`https://erp.vitharn.in/api/quotation/${QUOTE_ID}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
