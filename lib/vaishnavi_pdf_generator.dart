@@ -113,7 +113,7 @@ Future<Uint8List?> _tryGenerateVaishnaviSvgPdf(
   AppState appState,
 ) async {
   if (!ConnectivityService.instance.isOnline) return null;
-  final base = kIsWeb ? Uri.base.origin : 'https://app.vitharn.com';
+  final base = kIsWeb ? Uri.base.origin : 'https://erp.vitharn.in';
   final items = <Map<String, dynamic>>[
     ...data.measuredItems.map(
       (item) => {

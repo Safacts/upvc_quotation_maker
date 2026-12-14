@@ -37,11 +37,11 @@ import 'models.dart';
 /// went out anonymous and the route answered `401 {"error":"Unauthorized"}`.
 /// Confirmed against production:
 ///
-///   curl https://app.vitharn.com/api/quotation/`<id>`/token
+///   curl https://erp.vitharn.in/api/quotation/`<id>`/token
 ///   -> 401 {"error":"Unauthorized"}
 ///
 /// The helper swallowed that 401 and returned `''`, so the caller happily built
-/// `https://app.vitharn.com/quote/`<id>`?token=` — an EMPTY token. The public
+/// `https://erp.vitharn.in/quote/`<id>`?token=` — an EMPTY token. The public
 /// route verifies with `if (!token || !verifyToken(id, token))` and answers
 /// `403 {"error":"Invalid or missing token"}`. Net effect: the owner thought a
 /// quote was sent, and the customer got "Access Denied".
@@ -77,7 +77,7 @@ class QuoteShare {
   /// (gateway) / :3100. Detect that and use the gateway so token mint works
   /// locally; otherwise same-origin.
   static String origin() {
-    if (!kIsWeb) return 'https://app.vitharn.com';
+    if (!kIsWeb) return 'https://erp.vitharn.in';
     final o = Uri.base.origin;
     // Flutter web dev server has no API — route to Next via gateway.
     if (o.contains('127.0.0.1:8080') || o.contains('localhost:8080')) {

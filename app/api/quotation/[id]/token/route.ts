@@ -15,7 +15,7 @@ import {
 // hard-coded string — forgeable by anyone reading the repo — while the
 // verifying route (which has no such literal) fails closed and rejects them.
 // Fail closed here too: no secret, no token.
-const PROD_ORIGIN = "https://app.vitharn.com";
+const PROD_ORIGIN = "https://erp.vitharn.in";
 const DEV_ORIGINS = new Set([
   "http://localhost:3000",
   "http://localhost:3100",

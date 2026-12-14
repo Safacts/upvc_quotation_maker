@@ -14,7 +14,7 @@ export default function ClientSeoContent({ client, slug }: Props) {
   const description = cfg.seoDescription || cfg.landingHeroSubtitle ||
     `${brand} provides UPVC windows, doors, glazing, and quotation support in ${city}.`;
   const services = (cfg.landingServices || []).filter(Boolean).slice(0, 12);
-  const canonical = `https://app.vitharn.com/${slug}/`;
+  const canonical = `https://erp.vitharn.in/${slug}/`;
   const schema = {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",

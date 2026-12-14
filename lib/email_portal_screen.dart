@@ -84,7 +84,7 @@ class _EmailPortalScreenState extends State<EmailPortalScreen> {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
             <tr>
               <td style="vertical-align: middle; width: 42px;">
-                <img src="https://app.vitharn.com/logo.png" alt="Vitharn" width="42" height="42" style="display: block; border-radius: 10px; width: 42px; height: 42px;" />
+                <img src="https://erp.vitharn.in/logo.png" alt="Vitharn" width="42" height="42" style="display: block; border-radius: 10px; width: 42px; height: 42px;" />
               </td>
               <td style="vertical-align: middle; padding-left: 14px;">
                 <div style="color: #FFFFFF; font-size: 17px; font-weight: 800; line-height: 1.2; letter-spacing: -0.2px;">Vitharn <span style="color: #E06A1E;">ERP</span> Services</div>
@@ -104,7 +104,7 @@ class _EmailPortalScreenState extends State<EmailPortalScreen> {
           <p style="margin: 0 0 6px 0; color: #3D1F08; font-size: 13px; line-height: 1.5;">
             Vitharn ERP Services |
             <a href="mailto:vitarn.dev@gmail.com" style="color: #C44A10; text-decoration: none;">vitarn.dev@gmail.com</a> |
-            <a href="https://app.vitharn.com" style="color: #C44A10; text-decoration: none;">app.vitharn.com</a>
+            <a href="https://erp.vitharn.in" style="color: #C44A10; text-decoration: none;">erp.vitharn.in</a>
           </p>
           <p style="margin: 0; color: #9A8B7E; font-size: 11px; line-height: 1.4;">Sent by your Vitharn UPVC Quotation Maker</p>
         </div>

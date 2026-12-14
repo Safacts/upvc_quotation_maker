@@ -249,7 +249,7 @@ describe("/api/portal_stats — the reference implementation", () => {
     loginAs(customerA);
     const { GET } = await import("../app/api/portal_stats/route");
     // Attacker appends someone else's client_id to the query string.
-    const res = await GET(await nextReq(`https://app.vitharn.com/api/portal_stats?client_id=${TENANT_B}`));
+    const res = await GET(await nextReq(`https://erp.vitharn.in/api/portal_stats?client_id=${TENANT_B}`));
     expect(res.status).toBe(200);
     expectAllScopedTo(TENANT_A);
     expectNoTraceOf(TENANT_B);
@@ -258,7 +258,7 @@ describe("/api/portal_stats — the reference implementation", () => {
   it("rejects an anonymous caller (401) and issues no query", async () => {
     loginAs(null);
     const { GET } = await import("../app/api/portal_stats/route");
-    const res = await GET(await nextReq("https://app.vitharn.com/api/portal_stats"));
+    const res = await GET(await nextReq("https://erp.vitharn.in/api/portal_stats"));
     expect(res.status).toBe(401);
     expect(calls.filter((c) => TENANT_TABLES.includes(c.table))).toEqual([]);
   });
@@ -266,7 +266,7 @@ describe("/api/portal_stats — the reference implementation", () => {
   it("rejects a self-issued signup-role session", async () => {
     loginAs(signupSession);
     const { GET } = await import("../app/api/portal_stats/route");
-    const res = await GET(await nextReq("https://app.vitharn.com/api/portal_stats"));
+    const res = await GET(await nextReq("https://erp.vitharn.in/api/portal_stats"));
     expect(res.status).toBe(401);
     expect(calls.filter((c) => TENANT_TABLES.includes(c.table))).toEqual([]);
   });
@@ -278,7 +278,7 @@ describe("/api/gst_invoices — financial records, caller-supplied tenant", () =
     loginAs(customerA);
     const { GET } = await import("../app/api/gst_invoices/route");
     const res = await GET(
-      await nextReq(`https://app.vitharn.com/api/gst_invoices?client_id=${TENANT_B}`),
+      await nextReq(`https://erp.vitharn.in/api/gst_invoices?client_id=${TENANT_B}`),
     );
     expect(res.status).toBe(403);
     expect(calls.filter((c) => c.table === "gst_invoices")).toEqual([]);
@@ -289,7 +289,7 @@ describe("/api/gst_invoices — financial records, caller-supplied tenant", () =
     fixtures.gst_invoices = [{ id: "inv-1", client_id: TENANT_A }];
     const { GET } = await import("../app/api/gst_invoices/route");
     const res = await GET(
-      await nextReq(`https://app.vitharn.com/api/gst_invoices?client_id=${TENANT_A}`),
+      await nextReq(`https://erp.vitharn.in/api/gst_invoices?client_id=${TENANT_A}`),
     );
     expect(res.status).toBe(200);
     expectAllScopedTo(TENANT_A);
@@ -299,7 +299,7 @@ describe("/api/gst_invoices — financial records, caller-supplied tenant", () =
     loginAs(customerA);
     const { POST } = await import("../app/api/gst_invoices/route");
     const res = await POST(
-      await nextReq("https://app.vitharn.com/api/gst_invoices", {
+      await nextReq("https://erp.vitharn.in/api/gst_invoices", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ client_id: TENANT_B, buyer_name: "Planted" }),
@@ -313,7 +313,7 @@ describe("/api/gst_invoices — financial records, caller-supplied tenant", () =
     loginAs(customerA);
     fixtures.gst_invoices = [{ id: "inv-b", client_id: TENANT_B, buyer_gstin: "SECRET" }];
     const { GET } = await import("../app/api/gst_invoices/[id]/route");
-    const res = await GET(await nextReq("https://app.vitharn.com/api/gst_invoices/inv-b"), {
+    const res = await GET(await nextReq("https://erp.vitharn.in/api/gst_invoices/inv-b"), {
       params: Promise.resolve({ id: "inv-b" }),
     });
     expect(res.status).toBe(403);
@@ -328,7 +328,7 @@ describe("/api/gst_invoices — financial records, caller-supplied tenant", () =
     loginAs(customerA);
     fixtures.gst_invoices = [{ id: "inv-b", client_id: TENANT_B }];
     const { DELETE } = await import("../app/api/gst_invoices/[id]/route");
-    const res = await DELETE(await nextReq("https://app.vitharn.com/api/gst_invoices/inv-b", { method: "DELETE" }), {
+    const res = await DELETE(await nextReq("https://erp.vitharn.in/api/gst_invoices/inv-b", { method: "DELETE" }), {
       params: Promise.resolve({ id: "inv-b" }),
     });
     expect(res.status).toBe(403);
@@ -345,7 +345,7 @@ describe("/api/gst_invoices — financial records, caller-supplied tenant", () =
     fixtures.gst_invoices = [{ id: "inv-1", client_id: TENANT_A, buyer_gstin: "36AAAAA0000A1Z5" }];
     const { GET } = await import("../app/api/gst_invoices/route");
     const res = await GET(
-      await nextReq(`https://app.vitharn.com/api/gst_invoices?client_id=${TENANT_A}`),
+      await nextReq(`https://erp.vitharn.in/api/gst_invoices?client_id=${TENANT_A}`),
     );
     expect(
       [401, 403],
@@ -363,7 +363,7 @@ describe("/api/gst_invoices — financial records, caller-supplied tenant", () =
     fixtures.gst_invoices = [{ id: "inv-a", client_id: TENANT_A }];
     const { PUT } = await import("../app/api/gst_invoices/[id]/route");
     await PUT(
-      await nextReq("https://app.vitharn.com/api/gst_invoices/inv-a", {
+      await nextReq("https://erp.vitharn.in/api/gst_invoices/inv-a", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ client_id: TENANT_B, items: [{ description: "x", rate: 1 }] }),
@@ -388,7 +388,7 @@ describe("/api/gst_invoices/items — child-row grafting", () => {
     loginAs(null);
     const { POST } = await import("../app/api/gst_invoices/items/route");
     const res = await POST(
-      await nextReq("https://app.vitharn.com/api/gst_invoices/items", {
+      await nextReq("https://erp.vitharn.in/api/gst_invoices/items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ invoice_id: "inv-a", client_id: TENANT_A, items: [{}] }),
@@ -405,7 +405,7 @@ describe("/api/gst_invoices/items — child-row grafting", () => {
     fixtures.gst_invoices = [{ id: "inv-b", client_id: TENANT_B }];
     const { POST } = await import("../app/api/gst_invoices/items/route");
     const res = await POST(
-      await nextReq("https://app.vitharn.com/api/gst_invoices/items", {
+      await nextReq("https://erp.vitharn.in/api/gst_invoices/items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -424,7 +424,7 @@ describe("/api/gst_invoices/items — child-row grafting", () => {
     fixtures.gst_invoices = [{ id: "inv-a", client_id: TENANT_A }];
     const { POST } = await import("../app/api/gst_invoices/items/route");
     const res = await POST(
-      await nextReq("https://app.vitharn.com/api/gst_invoices/items", {
+      await nextReq("https://erp.vitharn.in/api/gst_invoices/items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -448,7 +448,7 @@ describe("/api/reviews/[clientId]/manage — moderation surface", () => {
   it("rejects anonymous enumeration of hidden reviews (401)", async () => {
     loginAs(null);
     const { GET } = await import("../app/api/reviews/[clientId]/manage/route");
-    const res = await GET(noBody(`https://app.vitharn.com/api/reviews/${TENANT_B}/manage`), {
+    const res = await GET(noBody(`https://erp.vitharn.in/api/reviews/${TENANT_B}/manage`), {
       params: Promise.resolve({ clientId: TENANT_B }),
     });
     expect(res.status).toBe(401);
@@ -458,7 +458,7 @@ describe("/api/reviews/[clientId]/manage — moderation surface", () => {
   it("blocks tenant A from reading tenant B's moderation queue (403)", async () => {
     loginAs(customerA);
     const { GET } = await import("../app/api/reviews/[clientId]/manage/route");
-    const res = await GET(noBody(`https://app.vitharn.com/api/reviews/${TENANT_B}/manage`), {
+    const res = await GET(noBody(`https://erp.vitharn.in/api/reviews/${TENANT_B}/manage`), {
       params: Promise.resolve({ clientId: TENANT_B }),
     });
     expect(res.status).toBe(403);
@@ -469,7 +469,7 @@ describe("/api/reviews/[clientId]/manage — moderation surface", () => {
     loginAs(customerA);
     const { DELETE } = await import("../app/api/reviews/[clientId]/manage/route");
     const res = await DELETE(
-      jsonReq(`https://app.vitharn.com/api/reviews/${TENANT_B}/manage`, { id: 1 }, "DELETE"),
+      jsonReq(`https://erp.vitharn.in/api/reviews/${TENANT_B}/manage`, { id: 1 }, "DELETE"),
       { params: Promise.resolve({ clientId: TENANT_B }) },
     );
     expect(res.status).toBe(403);
@@ -481,7 +481,7 @@ describe("/api/reviews/[clientId]/manage — moderation surface", () => {
     const { PATCH } = await import("../app/api/reviews/[clientId]/manage/route");
     const res = await PATCH(
       jsonReq(
-        `https://app.vitharn.com/api/reviews/${TENANT_B}/manage`,
+        `https://erp.vitharn.in/api/reviews/${TENANT_B}/manage`,
         { id: 1, reviewText: "Terrible service, avoid", rating: 1 },
         "PATCH",
       ),
@@ -494,7 +494,7 @@ describe("/api/reviews/[clientId]/manage — moderation surface", () => {
   it("rejects a signup-role session outright", async () => {
     loginAs(signupSession);
     const { GET } = await import("../app/api/reviews/[clientId]/manage/route");
-    const res = await GET(noBody(`https://app.vitharn.com/api/reviews/${TENANT_A}/manage`), {
+    const res = await GET(noBody(`https://erp.vitharn.in/api/reviews/${TENANT_A}/manage`), {
       params: Promise.resolve({ clientId: TENANT_A }),
     });
     expect(res.status).toBe(403);
@@ -505,7 +505,7 @@ describe("/api/reviews/[clientId]/manage — moderation surface", () => {
     loginAs(customerA);
     fixtures.service_reviews = [{ id: 1, client_id: TENANT_A }];
     const { GET } = await import("../app/api/reviews/[clientId]/manage/route");
-    const res = await GET(noBody(`https://app.vitharn.com/api/reviews/${TENANT_A}/manage`), {
+    const res = await GET(noBody(`https://erp.vitharn.in/api/reviews/${TENANT_A}/manage`), {
       params: Promise.resolve({ clientId: TENANT_A }),
     });
     expect(res.status).toBe(200);
@@ -516,7 +516,7 @@ describe("/api/reviews/[clientId]/manage — moderation surface", () => {
     loginAs(adminSession);
     fixtures.service_reviews = [{ id: 1, client_id: TENANT_B }];
     const { GET } = await import("../app/api/reviews/[clientId]/manage/route");
-    const res = await GET(noBody(`https://app.vitharn.com/api/reviews/${TENANT_B}/manage`), {
+    const res = await GET(noBody(`https://erp.vitharn.in/api/reviews/${TENANT_B}/manage`), {
       params: Promise.resolve({ clientId: TENANT_B }),
     });
     expect(res.status).toBe(200);
@@ -574,7 +574,7 @@ describe("/api/portal_settings — private config reads and writes", () => {
     fixtures.clients = [{ id: TENANT_A, config: {} }];
     const { POST } = await import("../app/api/portal_settings/route");
     const res = await POST(
-      await nextReq("https://app.vitharn.com/api/portal_settings", {
+      await nextReq("https://erp.vitharn.in/api/portal_settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ client_id: TENANT_B, cost_margin_percent: 99 }),
@@ -594,7 +594,7 @@ describe("/api/portal_settings — private config reads and writes", () => {
     loginAs(null);
     const { POST } = await import("../app/api/portal_settings/route");
     const res = await POST(
-      await nextReq("https://app.vitharn.com/api/portal_settings", {
+      await nextReq("https://erp.vitharn.in/api/portal_settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cost_margin_percent: 5 }),
@@ -611,7 +611,7 @@ describe("/api/quotation/[id]/token — cross-tenant quote link minting", () => 
     loginAs(customerA);
     fixtures.quotations = [{ id: "q-b", client_id: TENANT_B }];
     const { GET } = await import("../app/api/quotation/[id]/token/route");
-    const res = await GET(await nextReq("https://app.vitharn.com/api/quotation/q-b/token"), {
+    const res = await GET(await nextReq("https://erp.vitharn.in/api/quotation/q-b/token"), {
       params: Promise.resolve({ id: "q-b" }),
     });
     expect([403, 404]).toContain(res.status);
@@ -623,7 +623,7 @@ describe("/api/quotation/[id]/token — cross-tenant quote link minting", () => 
     loginAs(null);
     fixtures.quotations = [{ id: "q-a", client_id: TENANT_A }];
     const { GET } = await import("../app/api/quotation/[id]/token/route");
-    const res = await GET(await nextReq("https://app.vitharn.com/api/quotation/q-a/token"), {
+    const res = await GET(await nextReq("https://erp.vitharn.in/api/quotation/q-a/token"), {
       params: Promise.resolve({ id: "q-a" }),
     });
     expect(res.status).toBe(401);

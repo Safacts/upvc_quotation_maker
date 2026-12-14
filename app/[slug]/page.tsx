@@ -180,14 +180,14 @@ export async function generateMetadata({
       openGraph: {
         title,
         description,
-        url: `https://app.vitharn.com/${slug}`,
+        url: `https://erp.vitharn.in/${slug}`,
         siteName: "Vaishnavi UPVC Windows & Doors",
         type: "website",
         locale: "en_IN",
         images: [{ url: "/vaishnavi/images/hero.jpg", width: 1200, height: 675, alt: "Vaishnavi UPVC Windows & Doors" }],
       },
       twitter: { card: "summary_large_image", title, description },
-      alternates: { canonical: `https://app.vitharn.com/${slug}` },
+      alternates: { canonical: `https://erp.vitharn.in/${slug}` },
     };
   }
 
@@ -203,13 +203,13 @@ export async function generateMetadata({
       openGraph: {
         title,
         description,
-        url: `https://app.vitharn.com/venkateshwara/`,
+        url: `https://erp.vitharn.in/venkateshwara/`,
         siteName: "Venkateshwara UPVC Windows & Doors",
         type: "website",
         locale: "en_IN",
       },
       twitter: { card: "summary_large_image", title, description },
-      alternates: { canonical: `https://app.vitharn.com/venkateshwara/` },
+      alternates: { canonical: `https://erp.vitharn.in/venkateshwara/` },
     };
   }
   if (client.id === KPR_SLUG) {
@@ -229,13 +229,13 @@ export async function generateMetadata({
       openGraph: {
         title,
         description,
-        url: `https://app.vitharn.com/${KPR_SLUG}/`,
+        url: `https://erp.vitharn.in/${KPR_SLUG}/`,
         siteName: kprBrandTitle,
         type: "website",
         locale: "en_IN",
       },
       twitter: { card: "summary_large_image", title, description },
-      alternates: { canonical: `https://app.vitharn.com/${KPR_SLUG}/` },
+      alternates: { canonical: `https://erp.vitharn.in/${KPR_SLUG}/` },
     };
   }
   if (isAkshayaClient(client, slug)) {
@@ -251,14 +251,14 @@ export async function generateMetadata({
       openGraph: {
         title,
         description,
-        url: "https://app.vitharn.com/" + AKSHAYA_SLUG + "/",
+        url: "https://erp.vitharn.in/" + AKSHAYA_SLUG + "/",
         siteName: brand,
         type: "website",
         locale: "en_IN",
         images: [{ url: "/akshaya/images/hero.webp", width: 1536, height: 1024, alt: brand + " UPVC windows and doors" }],
       },
       twitter: { card: "summary_large_image", title, description, images: ["/akshaya/images/hero.webp"] },
-      alternates: { canonical: "https://app.vitharn.com/" + AKSHAYA_SLUG + "/" },
+      alternates: { canonical: "https://erp.vitharn.in/" + AKSHAYA_SLUG + "/" },
     };
   }
   if (client.id === ESHANYA_SLUG) {
@@ -273,9 +273,9 @@ export async function generateMetadata({
       description,
       keywords: cfg.seoKeywords || "Eshanya Trade Links, Eshanya UPVC, UPVC Windows Coimbatore, UPVC Doors Coimbatore, Sliding Windows Coimbatore, Casement Windows, Mosquito Mesh, UPVC quotation",
       icons: { icon: [{ url: `/api/favicon/${encodeURIComponent(client.id)}`, type: "image/png", sizes: "48x48" }] },
-      openGraph: { title, description, url: `https://app.vitharn.com/${slug}/`, siteName: brand, type: "website", locale: "en_IN", images: [{ url: cfg.landingHeroImage || "/eshanya/assets/upvc-hero-premium.png", width: 1200, height: 675, alt: `${brand} UPVC windows and doors` }] },
+      openGraph: { title, description, url: `https://erp.vitharn.in/${slug}/`, siteName: brand, type: "website", locale: "en_IN", images: [{ url: cfg.landingHeroImage || "/eshanya/assets/upvc-hero-premium.png", width: 1200, height: 675, alt: `${brand} UPVC windows and doors` }] },
       twitter: { card: "summary_large_image", title, description },
-      alternates: { canonical: `https://app.vitharn.com/${slug}/` },
+      alternates: { canonical: `https://erp.vitharn.in/${slug}/` },
     };
   }
 
@@ -306,7 +306,7 @@ export async function generateMetadata({
     openGraph: {
       title: pageTitle,
       description: pageDescription,
-      url: `https://app.vitharn.com/${slug}`,
+      url: `https://erp.vitharn.in/${slug}`,
       siteName: brandTitle,
       type: "website",
       locale: "en_IN",
@@ -317,7 +317,7 @@ export async function generateMetadata({
       description: pageDescription,
     },
     alternates: {
-      canonical: `https://app.vitharn.com/${slug}`,
+      canonical: `https://erp.vitharn.in/${slug}`,
     },
   };
 }

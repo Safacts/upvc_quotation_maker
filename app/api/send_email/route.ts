@@ -5,7 +5,7 @@ import { getSession } from "@/lib/session";
 import { requireTier } from "@/lib/tiers";
 import { supaGet } from "@/lib/supabase";
 
-const PROD_ORIGIN = "https://app.vitharn.com";
+const PROD_ORIGIN = "https://erp.vitharn.in";
 const DEV_ORIGINS = new Set([
   "http://localhost:3000",
   "http://localhost:3100",

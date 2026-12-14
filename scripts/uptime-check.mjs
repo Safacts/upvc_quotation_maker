@@ -4,12 +4,12 @@
  *
  * Usage:
  *   UPTIME_BASE_URL=https://preview.example.vercel.app node scripts/uptime-check.mjs
- *   UPTIME_BASE_URL=https://app.vitharn.com UPTIME_WEBHOOK_URL=... node scripts/uptime-check.mjs
+ *   UPTIME_BASE_URL=https://erp.vitharn.in UPTIME_WEBHOOK_URL=... node scripts/uptime-check.mjs
  *
  * The probe intentionally checks only public, non-mutating endpoints. It never
  * sends credentials or writes application data.
  */
-const BASE = (process.env.UPTIME_BASE_URL || process.env.STAGING_BASE_URL || "https://app.vitharn.com").replace(/\/+$/, "");
+const BASE = (process.env.UPTIME_BASE_URL || process.env.STAGING_BASE_URL || "https://erp.vitharn.in").replace(/\/+$/, "");
 const timeoutMs = Number(process.env.UPTIME_TIMEOUT_MS || 15000);
 const webhook = process.env.UPTIME_WEBHOOK_URL || "";
 const routes = (process.env.UPTIME_ROUTES || "/|200,/api/keepalive|200,/robots.txt|200,/sitemap.xml|200")

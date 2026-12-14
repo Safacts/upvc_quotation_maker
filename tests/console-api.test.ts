@@ -81,7 +81,7 @@ vi.mock("@/lib/session", () => ({
 
 const customerA = { role: "customer", email: "a@example.com", client_id: TENANT_A };
 const customerB = { role: "customer", email: "b@example.com", client_id: TENANT_B };
-const adminSession = { role: "admin", email: "admin@vitharn.com" };
+const adminSession = { role: "admin", email: "admin@vitharn.in" };
 /**
  * `/api/portal_auth` mints this for ANY unrecognised email with no verification
  * (portal_auth/route.ts:264-277). A stranger gets one with a single POST, so

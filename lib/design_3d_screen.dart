@@ -34,9 +34,9 @@ class _Design3DScreenState extends State<Design3DScreen> {
 
       String url;
       if (widget.designId != null) {
-        url = 'https://app.vitharn.com/api/console/3d/designs/${widget.designId}';
+        url = 'https://erp.vitharn.in/api/console/3d/designs/${widget.designId}';
       } else {
-        url = 'https://app.vitharn.com/api/console/3d/designs?order_id=${widget.orderId}';
+        url = 'https://erp.vitharn.in/api/console/3d/designs?order_id=${widget.orderId}';
       }
 
       final res = await http.get(
@@ -58,7 +58,7 @@ class _Design3DScreenState extends State<Design3DScreen> {
 
         if (design != null) {
           final rendersRes = await http.get(
-            Uri.parse('https://app.vitharn.com/api/console/3d/renders?design_id=${design!['id']}'),
+            Uri.parse('https://erp.vitharn.in/api/console/3d/renders?design_id=${design!['id']}'),
             headers: {
               'Authorization': 'Bearer $token',
               'x-client-id': clientId,
@@ -85,7 +85,7 @@ class _Design3DScreenState extends State<Design3DScreen> {
     final token = prefs.getString('auth_token') ?? '';
 
     final res = await http.post(
-      Uri.parse('https://app.vitharn.com/api/console/3d/render'),
+      Uri.parse('https://erp.vitharn.in/api/console/3d/render'),
       headers: {
         'Authorization': 'Bearer $token',
         'x-client-id': prefs.getString('portal_client_id') ?? '',
@@ -237,7 +237,7 @@ class _Design3DScreenState extends State<Design3DScreen> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () {
-                final designUrl = 'https://app.vitharn.com/upvc/3d-viewer?designId=${design!['id']}';
+                final designUrl = 'https://erp.vitharn.in/upvc/3d-viewer?designId=${design!['id']}';
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Open in browser: $designUrl')),
                 );

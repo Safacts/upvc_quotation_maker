@@ -27,7 +27,7 @@ export async function GET(
       process.env.NEXT_PUBLIC_SITE_URL ||
       process.env.VERCEL_URL
         ? `https://${process.env.VERCEL_URL}`
-        : "https://app.vitharn.com";
+        : "https://erp.vitharn.in";
     const quoteUrl = `${baseUrl}/quote/${quotationId}`;
 
     const buffer = await QRCode.toBuffer(quoteUrl, {

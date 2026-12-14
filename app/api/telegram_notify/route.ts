@@ -19,7 +19,7 @@ import {
 } from "@/lib/telegram";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "https://app.vitharn.com",
+  "Access-Control-Allow-Origin": "https://erp.vitharn.in",
   "Content-Type": "application/json",
   "Access-Control-Allow-Methods": "POST,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",

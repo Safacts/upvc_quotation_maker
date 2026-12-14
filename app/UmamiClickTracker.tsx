@@ -22,7 +22,7 @@ export default function UmamiClickTracker({ nonce }: UmamiClickTrackerProps) {
   const [enabled, setEnabled] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hostname === "app.vitharn.com") {
+    if (typeof window !== "undefined" && window.location.hostname === "erp.vitharn.in") {
       setEnabled(true);
     }
   }, []);

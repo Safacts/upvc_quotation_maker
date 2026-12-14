@@ -8,7 +8,7 @@ const valueFor = (name) => {
 
 const slug = valueFor("--slug").trim().toLowerCase();
 const companyName = valueFor("--name").trim();
-const baseUrl = (valueFor("--base-url") || "https://app.vitharn.com").replace(/\/$/, "");
+const baseUrl = (valueFor("--base-url") || "https://erp.vitharn.in").replace(/\/$/, "");
 
 if (!/^[a-z0-9_-]{2,80}$/.test(slug)) {
   throw new Error("Usage: npm run configure-client -- --slug <client-slug> --name \"Company Name\"");

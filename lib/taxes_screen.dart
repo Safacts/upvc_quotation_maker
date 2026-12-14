@@ -68,7 +68,7 @@ class TaxesScreen extends StatefulWidget {
 
 class _TaxesScreenState extends State<TaxesScreen> {
   static String get _apiBase =>
-      kIsWeb ? Uri.base.origin : 'https://app.vitharn.com';
+      kIsWeb ? Uri.base.origin : 'https://erp.vitharn.in';
   final _searchController = TextEditingController();
   List<TaxData> _taxes = [];
   bool _loading = true;

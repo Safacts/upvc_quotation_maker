@@ -37,7 +37,7 @@ class _DesignDetail3DScreenState extends State<DesignDetail3DScreen> {
       final token = prefs.getString('auth_token') ?? '';
 
       final res = await http.get(
-        Uri.parse('https://app.vitharn.com/api/console/3d/designs/${widget.designId}'),
+        Uri.parse('https://erp.vitharn.in/api/console/3d/designs/${widget.designId}'),
         headers: {
           'Authorization': 'Bearer $token',
           'x-client-id': prefs.getString('portal_client_id') ?? '',

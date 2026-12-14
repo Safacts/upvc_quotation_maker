@@ -39,7 +39,7 @@ class _DesignConfiguratorState extends State<DesignConfigurator> {
       final token = prefs.getString('auth_token') ?? '';
 
       final res = await http.post(
-        Uri.parse('https://app.vitharn.com/api/console/3d/configurator'),
+        Uri.parse('https://erp.vitharn.in/api/console/3d/configurator'),
         headers: {
           'Authorization': 'Bearer $token',
           'x-client-id': prefs.getString('portal_client_id') ?? '',

@@ -21,7 +21,7 @@ import 'utils/http_client.dart';
 import 'services/notification_center_service.dart';
 
 // Helper: Use absolute URL for mobile, relative for web
-String get _apiBase => kIsWeb ? '' : 'https://app.vitharn.com';
+String get _apiBase => kIsWeb ? '' : 'https://erp.vitharn.in';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -189,7 +189,7 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() {
           _isLoading = false;
           _errorMessage =
-              'We received your request. Complete your UPVC business profile at app.vitharn.com/signup.';
+              'We received your request. Complete your UPVC business profile at erp.vitharn.in/signup.';
         });
       } else {
         umamiTrack('login_failed');
@@ -423,7 +423,7 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() {
           _isLoading = false;
           _errorMessage =
-              'We received your request. Complete your UPVC business profile at app.vitharn.com/signup.';
+              'We received your request. Complete your UPVC business profile at erp.vitharn.in/signup.';
         });
       } else {
         umamiTrack('login_failed');
