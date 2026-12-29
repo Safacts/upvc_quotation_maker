@@ -229,7 +229,7 @@ A: Contact Madhan. We'll set up your instance within 24 hours.
 ## 📞 CONTACT MADHAN
 
 - **WhatsApp:** [Madhan's number]
-- **Email:** vitarn.dev@gmail.com
+- **Email:** vitharn.social@gmail.com
 - **Response time:** Within 2 hours during business hours
 
 ---

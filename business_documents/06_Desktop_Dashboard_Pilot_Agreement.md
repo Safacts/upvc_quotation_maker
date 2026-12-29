@@ -20,7 +20,7 @@ This Pilot Evaluation Agreement ("Agreement") is made between **Vitharn ERP Serv
 | **Name:** Vitharn ERP Services | **Name / Company:** `[Client Name / Company Name]` |
 | **Proprietor:** Aadi | **Authorised Signatory:** `[Signatory Name]` |
 | **Address:** Hyderabad, Telangana, India | **Address:** `[Client Address]` |
-| **Email:** `vitarn.dev@gmail.com` | **Email:** `[Client Email]` |
+| **Email:** `vitharn.social@gmail.com` | **Email:** `[Client Email]` |
 | **Phone:** `[Vitharn Phone]` | **Phone:** `[Client Phone]` |
 
 ---
@@ -100,5 +100,5 @@ By signing below, both parties accept the terms above and the Vitharn standard o
 <br>
 
 <div align="center">
-  <strong>Vitharn ERP Services | Hyderabad, Telangana | vitarn.dev@gmail.com</strong>
+  <strong>Vitharn ERP Services | Hyderabad, Telangana | vitharn.social@gmail.com</strong>
 </div>

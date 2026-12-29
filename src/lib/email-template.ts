@@ -43,7 +43,7 @@ function footer(): string {
       <td style="padding:22px 36px 26px 36px;background:${t.paperWarm};border-top:1px solid ${t.lineSoft};font-family:${t.font};text-align:center;">
         <div style="color:${t.textBody};font-size:12.5px;font-weight:700;letter-spacing:0.02em;">
           Vitharn ERP Services &nbsp;|&nbsp;
-          <a href="mailto:vitarn.dev@gmail.com" style="color:${t.rust};text-decoration:none;">vitarn.dev@gmail.com</a>
+          <a href="mailto:vitharn.social@gmail.com" style="color:${t.rust};text-decoration:none;">vitharn.social@gmail.com</a>
           &nbsp;|&nbsp;
           <a href="${t.site}" style="color:${t.rust};text-decoration:none;">erp.vitharn.in</a>
         </div>

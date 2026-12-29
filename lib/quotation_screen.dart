@@ -836,7 +836,7 @@ $reviewCta
         <div style="background-color: #FFF3E6; border-top: 1px solid #EADFD3; padding: 20px 36px; text-align: center;">
           <p style="margin: 0 0 6px 0; color: #3D1F08; font-size: 13px; line-height: 1.5;">
             Vitharn ERP Services |
-            <a href="mailto:vitarn.dev@gmail.com" style="color: #C44A10; text-decoration: none;">vitarn.dev@gmail.com</a> |
+            <a href="mailto:vitharn.social@gmail.com" style="color: #C44A10; text-decoration: none;">vitharn.social@gmail.com</a> |
             <a href="https://erp.vitharn.in" style="color: #C44A10; text-decoration: none;">erp.vitharn.in</a>
           </p>
           <p style="margin: 0; color: #9A8B7E; font-size: 11px; line-height: 1.4;">Sent by your Vitharn UPVC Quotation Maker</p>

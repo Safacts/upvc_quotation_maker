@@ -15,13 +15,6 @@ function slugify(s: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-async function browserSha256(message: string): Promise<string> {
-  const msgBuffer = new TextEncoder().encode(message);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -267,17 +260,16 @@ export default function LoginPage() {
   }
 
   async function saveNewPassword() {
-    if (newPass.length < 6) {
-      showError("Password must be at least 6 characters.");
+    if (newPass.length < 6 || new TextEncoder().encode(newPass).length > 72) {
+      showError("Password must be at least 6 characters and no more than 72 bytes.");
       return;
     }
     setResetLoading(true);
     try {
-      const newHash = await browserSha256(newPass);
       const response = await fetch("/api/reset_client_password", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: targetEmail, otp: forgotOtp, new_hash: newHash }),
+        body: JSON.stringify({ email: targetEmail, otp: forgotOtp, new_password: newPass }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Reset failed");
@@ -341,7 +333,7 @@ export default function LoginPage() {
           <input
             type="email"
             id="email"
-            placeholder="vitarn.dev@gmail.com"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -396,7 +388,7 @@ export default function LoginPage() {
                 <input
                   type="email"
                   id="otpEmail"
-                  placeholder="vitarn.dev@gmail.com"
+                  placeholder="you@example.com"
                   value={otpEmail}
                   onChange={(e) => setOtpEmail(e.target.value)}
                 />

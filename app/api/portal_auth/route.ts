@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { timingSafeEqual } from "crypto";
 import { supaGet, supaPatch, supaPost, isServiceKeyConfigured } from "@/lib/supabase";
 import { createSession, deleteSession, getSession } from "@/lib/session";
-import { hashPassword, sha256, verifyPassword } from "@/lib/auth";
+import { hashPassword, verifyPassword } from "@/lib/auth";
 import { authAttemptKey, clearAuthFailures, isAuthLocked, recordAuthFailure } from "@/lib/auth-rate-limit";
 import { sendSignupNotification } from "@/lib/mail";
 import { notifyNewClientSignup, isTelegramConfigured } from "@/lib/telegram";
@@ -228,15 +228,15 @@ export async function POST(request: NextRequest) {
     let raw = "";
     try {
       raw = await request.text();
-    } catch (e: any) {
-      return json({ error: "Invalid JSON in request: " + e.message, raw: raw.slice(0, 200) }, 400);
+    } catch {
+      return json({ error: "Invalid JSON in request." }, 400);
     }
     let p: any = {};
     if (raw) {
       try {
         p = JSON.parse(raw);
-      } catch (e: any) {
-        return json({ error: "Invalid JSON in request: " + e.message, raw: raw.slice(0, 200) }, 400);
+      } catch {
+        return json({ error: "Invalid JSON in request." }, 400);
       }
     }
 
@@ -350,8 +350,8 @@ export async function POST(request: NextRequest) {
       let newRow: any;
       try {
         newRow = await supaPost("signup_requests", { email: googleEmail, auth_method: "google" });
-      } catch (e: any) {
-        return json({ error: String(e?.message ?? e) }, 500);
+      } catch {
+        return json({ error: "Unable to create signup request. Please try again." }, 500);
       }
       const newSignupId =
         Array.isArray(newRow) && newRow.length > 0 ? String(newRow[0].id) : undefined;
@@ -367,6 +367,9 @@ export async function POST(request: NextRequest) {
     // From here on: password or session-based login — email IS required in body.
     const email = String(p.email || "").trim().toLowerCase();
     if (!email) return json({ error: "email required" }, 400);
+    if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return json({ error: "valid email required" }, 400);
+    }
 
     const attemptKey = authAttemptKey(request, "portal-login", email);
     if (await isAuthLocked(attemptKey)) {
@@ -377,8 +380,6 @@ export async function POST(request: NextRequest) {
 
     const password = p.password || "";
     if (!password) return json({ error: "password required" }, 400);
-    const inputHash = sha256(password);
-
     if (admin && await verifyPassword(password, String(admin.password_hash || ""))) {
       await clearAuthFailures(attemptKey);
       await createSession({ role: "admin", email: admin.email });
@@ -475,8 +476,8 @@ export async function POST(request: NextRequest) {
       let newRow: any;
       try {
         newRow = await supaPost("signup_requests", { email, auth_method: "password", password_hash: await hashPassword(password) });
-      } catch (e: any) {
-        return json({ error: String(e?.message ?? e) }, 500);
+      } catch {
+        return json({ error: "Unable to create signup request. Please try again." }, 500);
       }
       const newSignupId =
         Array.isArray(newRow) && newRow.length > 0 ? String(newRow[0].id) : undefined;
@@ -491,8 +492,8 @@ export async function POST(request: NextRequest) {
 
     await recordAuthFailure(attemptKey);
     return json({ error: "invalid email or password" }, 401);
-  } catch (e: any) {
-    return json({ error: String(e?.message ?? e) }, 500);
+  } catch {
+    return json({ error: "Authentication service unavailable. Please try again." }, 500);
   }
 }
 

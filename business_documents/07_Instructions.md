@@ -55,7 +55,7 @@ New Client → Contract (01) → Kickoff Call (02) → Setup → Thank You (04) 
 1. **Never change legal terms** in Contract (01) without Aadi's approval
 2. **Always fill all `[placeholders]`** before sending to clients
 3. **No Rubix mentions** anywhere — Vitharn is independent
-4. **Contact email:** `vitarn.dev@gmail.com` (no 'h')
+4. **Contact email:** `vitharn.social@gmail.com` (no 'h')
 5. **UPI:** `6304562779@nyes` (Aadi's personal UPI)
 
 ---
@@ -73,4 +73,4 @@ New Client → Contract (01) → Kickoff Call (02) → Setup → Thank You (04) 
 
 ---
 
-*Vitharn ERP Services | vitarn.dev@gmail.com | © 2026*
+*Vitharn ERP Services | vitharn.social@gmail.com | © 2026*

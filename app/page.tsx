@@ -180,7 +180,7 @@ export default function ERPHome() {
             <a href="/upvc" className="btn-light">
               Explore UPVC →
             </a>
-            <a href="mailto:vitarn.dev@gmail.com" className="btn-outline-light">
+            <a href="mailto:vitharn.social@gmail.com" className="btn-outline-light">
               Get in Touch
             </a>
           </div>
@@ -194,7 +194,7 @@ export default function ERPHome() {
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
           <a href="/upvc">UPVC</a>
-          <a href="mailto:vitarn.dev@gmail.com">Contact</a>
+          <a href="mailto:vitharn.social@gmail.com">Contact</a>
         </div>
       </footer>
 

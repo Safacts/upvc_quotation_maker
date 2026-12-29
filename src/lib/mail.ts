@@ -18,16 +18,15 @@ import {
 // and is NOT the visible address. The visible From is SMTP_FROM, which must be a
 // sender verified in the Brevo dashboard.
 //
-// SPELLING GOTCHA (07-08-2026): the real mailbox is "vitarn.dev@gmail.com" —
-// NO 'h' — even though the company/brand is spelled "Vitharn ERP Services".
-// Using vitharn.dev@gmail.com sends to a non-existent inbox and fails Brevo
-// sender verification. Display name keeps the 'h'; the address never does.
+// Sender identity remains the separately verified SMTP mailbox, distinct from
+// the public contact address (vitharn.social@gmail.com). Keep the existing
+// sender/admin identity here; customer replies use SMTP_REPLY_TO instead.
 export const MAIL_FROM_EMAIL = (process.env.SMTP_FROM || "vitarn.dev@gmail.com").trim();
 export const MAIL_FROM_NAME = (process.env.SMTP_FROM_NAME || "Vitharn ERP Services").trim();
 export const MAIL_FROM = `${MAIL_FROM_NAME} <${MAIL_FROM_EMAIL}>`;
 
 // Replies from clients should land in a human inbox, not the relay login.
-export const MAIL_REPLY_TO = (process.env.SMTP_REPLY_TO || MAIL_FROM_EMAIL).trim();
+export const MAIL_REPLY_TO = (process.env.SMTP_REPLY_TO || "vitharn.social@gmail.com").trim();
 
 export const ADMIN_EMAILS = ["kongaaadisheshu@gmail.com", "vitarn.dev@gmail.com", "pusalalaxmi41@gmail.com"];
 

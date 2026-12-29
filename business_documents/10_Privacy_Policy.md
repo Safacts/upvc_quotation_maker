@@ -308,7 +308,7 @@ This Privacy Policy is governed by the laws of **India**, including:
 For any privacy concerns or grievances, contact:
 
 **Grievance Officer:** Aadi
-**Email:** `vitarn.dev@gmail.com`
+**Email:** `vitharn.social@gmail.com`
 **Address:** Hyderabad, Telangana, India
 **Response time:** 7 business days
 
@@ -320,10 +320,10 @@ For questions about this Privacy Policy or your data rights:
 
 | Inquiry Type | Contact Method | Response Time |
 |--------------|----------------|---------------|
-| General privacy questions | Email to `vitarn.dev@gmail.com` | 5 business days |
-| Data access/deletion request | Email to `vitarn.dev@gmail.com` | 7 business days |
-| Data breach report | Email to `vitarn.dev@gmail.com` | 24 hours |
-| Grievance | Email to `vitarn.dev@gmail.com` | 7 business days |
+| General privacy questions | Email to `vitharn.social@gmail.com` | 5 business days |
+| Data access/deletion request | Email to `vitharn.social@gmail.com` | 7 business days |
+| Data breach report | Email to `vitharn.social@gmail.com` | 24 hours |
+| Grievance | Email to `vitharn.social@gmail.com` | 7 business days |
 
 ---
 
@@ -331,7 +331,7 @@ For questions about this Privacy Policy or your data rights:
 
 <div align="center">
 
-**Vitharn ERP Services | Hyderabad, Telangana | vitarn.dev@gmail.com**
+**Vitharn ERP Services | Hyderabad, Telangana | vitharn.social@gmail.com**
 
 *This Privacy Policy is effective from `[DD-MMM-YYYY]` and supplements the Vitharn Client Services Agreement.*
 

@@ -122,7 +122,7 @@ Sourced from `src/lib/brand.ts` — the single source of truth.
 ### 4.6 Footer (every page, positioned at y=62 baseline)
 
 - Top rule — 1 pt, `mainHex` (full content width)
-- `Vitharn ERP Services  |  vitarn.dev@gmail.com` — 8.5 pt Bold, `darkHex`
+- `Vitharn ERP Services  |  vitharn.social@gmail.com` — 8.5 pt Bold, `darkHex`
 - `This is a computer-generated invoice and is valid without a signature.` — 7.2 pt oblique, `mutedHex`
 - Page number (`Page X of Y`) — 8 pt, right-aligned
 
@@ -162,7 +162,7 @@ type InvoiceData = {
 | :--- | :--- | :--- |
 | `VITHARN_UPI_ID` | `""` (shows "not configured") | Primary UPI payment address |
 | `VITHARN_UPI_NAME` | `"Vitharn ERP Services"` | Payee name on UPI |
-| `VITHARN_BILLING_EMAIL` | `"vitarn.dev@gmail.com"` | From email in header |
+| `VITHARN_BILLING_EMAIL` | `"vitharn.social@gmail.com"` | From email in header |
 | `VITHARN_BILLING_PHONE` | `""` | Contact phone in header |
 
 ---
@@ -233,5 +233,5 @@ The email body shows a summary table + UPI inline, and the full detailed PDF is 
 
 <br>
 <div align="center">
-  <strong>Vitharn ERP Services | vitarn.dev@gmail.com | app.vitharn.com</strong>
+  <strong>Vitharn ERP Services | vitharn.social@gmail.com | app.vitharn.com</strong>
 </div>
