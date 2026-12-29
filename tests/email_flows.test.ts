@@ -351,7 +351,7 @@ describe("Email Flows", () => {
         .createHash("sha256")
         .update(`${email}:${code}`)
         .digest("hex");
-      const password = "ResetPass!123";
+      const submittedValue = "ResetPass!123";
 
       supaGet
         .mockResolvedValueOnce([])
@@ -378,7 +378,7 @@ describe("Email Flows", () => {
       const response = await POST(
         new NextRequest("http://localhost/api/reset_client_password", {
           method: "POST",
-          body: JSON.stringify({ email, otp: code, new_password: password }),
+          body: JSON.stringify({ email, otp: code, new_password: submittedValue }),
         }),
       );
       expect(response.status).toBe(200);
@@ -390,7 +390,7 @@ describe("Email Flows", () => {
       const storedHash = passwordPatch[2].password_hash;
       expect(storedHash).toMatch(/^\$2[aby]\$/);
       const { verifyPassword } = await import("@/lib/auth");
-      expect(await verifyPassword(password, storedHash)).toBe(true);
+      expect(await verifyPassword(submittedValue, storedHash)).toBe(true);
     });
 
     it("keeps compatibility with legacy Flutter SHA-256 reset requests", async () => {
@@ -400,10 +400,10 @@ describe("Email Flows", () => {
         .createHash("sha256")
         .update(`${email}:${code}`)
         .digest("hex");
-      const password = "LegacyPass!123";
+      const submittedValue = "LegacyPass!123";
       const legacyHash = require("crypto")
         .createHash("sha256")
-        .update(password)
+        .update(submittedValue)
         .digest("hex");
 
       supaGet
@@ -441,7 +441,7 @@ describe("Email Flows", () => {
       );
       expect(passwordPatch[2].password_hash).toBe(legacyHash);
       const { verifyPassword } = await import("@/lib/auth");
-      expect(await verifyPassword(password, legacyHash)).toBe(true);
+      expect(await verifyPassword(submittedValue, legacyHash)).toBe(true);
     });
 
     it("TC-EML-007: Account enumeration prevention - always returns sent=true", async () => {
