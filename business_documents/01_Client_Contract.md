@@ -19,7 +19,7 @@ This Agreement is made between **Vitharn ERP Services** (“Agency”) and the C
 | :--- | :--- |
 | **Name:** Vitharn ERP Services | **Name / Company:** `[Client Name / Company Name]` |
 | **Address:** Hyderabad, Telangana, India | **Address:** `[Client Address]` |
-| **Email:** `vitarn.dev@gmail.com` | **Email:** `[Client Email]` |
+| **Email:** `vitharn.social@gmail.com` | **Email:** `[Client Email]` |
 | **Phone:** `[Your Phone Number]` | **Phone:** `[Client Phone Number]` |
 
 ---

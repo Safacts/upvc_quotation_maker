@@ -57,5 +57,5 @@ To ensure uninterrupted service, please make your payment by the due date.
 
 <br>
 <div align="center">
-  <strong>Vitharn ERP Services | vitarn.dev@gmail.com</strong>
+  <strong>Vitharn ERP Services | vitharn.social@gmail.com</strong>
 </div>

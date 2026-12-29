@@ -36,7 +36,7 @@ Vitharn ERP Services offers a **7-day cooling-off period** from the date of serv
 
 **Conditions:**
 - The 7-day period starts from the **date the client receives access credentials** (not the date of payment).
-- Refund requests must be made in **writing** (email to `vitarn.dev@gmail.com` or WhatsApp).
+- Refund requests must be made in **writing** (email to `vitharn.social@gmail.com` or WhatsApp).
 - The Client must **not have exported data** in a usable format (CSV, XLSX, or Tally XML) prior to requesting a refund. If data has been exported, the refund may be denied as the service has been substantially consumed.
 
 ### 2.2 Refunds After the Cooling-Off Period
@@ -68,7 +68,7 @@ Vitharn ERP Services reserves the right to **deny a refund** if:
 
 To request a refund:
 
-1. Send an email to `vitarn.dev@gmail.com` with the subject line: **"Refund Request — [Client Name/Company]"**
+1. Send an email to `vitharn.social@gmail.com` with the subject line: **"Refund Request — [Client Name/Company]"**
 2. Include:
    - Client name and company name
    - Invoice number or payment reference
@@ -197,7 +197,7 @@ In the unlikely event that Vitharn ERP Services **ceases operations**:
 In the event of a dispute regarding refunds or cancellations:
 
 1. Both parties agree to attempt **good-faith negotiation** for at least **14 days**.
-2. All communications should be in **writing** (email to `vitarn.dev@gmail.com`).
+2. All communications should be in **writing** (email to `vitharn.social@gmail.com`).
 3. Vitharn will provide a **written response** to any dispute within **5 business days**.
 
 ### 7.2 Arbitration
@@ -214,9 +214,9 @@ If good-faith negotiation fails:
 
 | Inquiry Type | Contact Method | Response Time |
 |--------------|----------------|---------------|
-| Refund request | Email to `vitarn.dev@gmail.com` | 2 business days |
-| Cancellation notice | Email to `vitarn.dev@gmail.com` | 2 business days |
-| General questions | Email to `vitarn.dev@gmail.com` | 5 business days |
+| Refund request | Email to `vitharn.social@gmail.com` | 2 business days |
+| Cancellation notice | Email to `vitharn.social@gmail.com` | 2 business days |
+| General questions | Email to `vitharn.social@gmail.com` | 5 business days |
 | Escalation (Final/Next+) | WhatsApp | 1 business day |
 
 ---
@@ -225,7 +225,7 @@ If good-faith negotiation fails:
 
 <div align="center">
 
-**Vitharn ERP Services | Hyderabad, Telangana | vitarn.dev@gmail.com**
+**Vitharn ERP Services | Hyderabad, Telangana | vitharn.social@gmail.com**
 
 *This Refund & Cancellation Policy is effective from `[DD-MMM-YYYY]` and supplements the Vitharn Client Services Agreement.*
 

@@ -105,7 +105,7 @@ export default function TermsPage() {
           <h2 style={styles.h2}>12. Contact Us</h2>
           <p>
             Questions about these Terms may be sent to{" "}
-            <a href="mailto:vitarn.dev@gmail.com" style={styles.link}>vitarn.dev@gmail.com</a>.
+            <a href="mailto:vitharn.social@gmail.com" style={styles.link}>vitharn.social@gmail.com</a>.
           </p>
         </section>
 

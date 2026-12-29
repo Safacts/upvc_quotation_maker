@@ -109,7 +109,7 @@ export default function PrivacyPage() {
           <h2 style={styles.h2}>10. Contact Us</h2>
           <p>
             For privacy questions or requests, contact us at{" "}
-            <a href="mailto:vitarn.dev@gmail.com" style={styles.link}>vitarn.dev@gmail.com</a>.
+            <a href="mailto:vitharn.social@gmail.com" style={styles.link}>vitharn.social@gmail.com</a>.
           </p>
         </section>
 

@@ -344,6 +344,106 @@ describe("Email Flows", () => {
       );
     });
 
+    it("stores a server-bcrypt password that the portal login verifier accepts", async () => {
+      const email = "test@test.com";
+      const code = "123456";
+      const otpHash = require("crypto")
+        .createHash("sha256")
+        .update(`${email}:${code}`)
+        .digest("hex");
+      const password = "ResetPass!123";
+
+      supaGet
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: "client-1",
+            config: { companyEmail: email, adminEmails: [], isPaid: true },
+            is_active: true,
+          },
+        ])
+        .mockResolvedValueOnce([
+          { id: "client-1", config: { companyEmail: email }, is_active: true },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: "email-1",
+            body: `OTPHASH: ${otpHash}`,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      supaPatch.mockResolvedValue({});
+
+      const { POST } = await import("@/app/api/reset_client_password/route");
+      const response = await POST(
+        new NextRequest("http://localhost/api/reset_client_password", {
+          method: "POST",
+          body: JSON.stringify({ email, otp: code, new_password: password }),
+        }),
+      );
+      expect(response.status).toBe(200);
+
+      const passwordPatch = supaPatch.mock.calls.find(
+        ([table]) => table === "clients",
+      );
+      expect(passwordPatch).toBeDefined();
+      const storedHash = passwordPatch[2].password_hash;
+      expect(storedHash).toMatch(/^\$2[aby]\$/);
+      const { verifyPassword } = await import("@/lib/auth");
+      expect(await verifyPassword(password, storedHash)).toBe(true);
+    });
+
+    it("keeps compatibility with legacy Flutter SHA-256 reset requests", async () => {
+      const email = "test@test.com";
+      const code = "123456";
+      const otpHash = require("crypto")
+        .createHash("sha256")
+        .update(`${email}:${code}`)
+        .digest("hex");
+      const password = "LegacyPass!123";
+      const legacyHash = require("crypto")
+        .createHash("sha256")
+        .update(password)
+        .digest("hex");
+
+      supaGet
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: "client-1",
+            config: { companyEmail: email, adminEmails: [], isPaid: true },
+            is_active: true,
+          },
+        ])
+        .mockResolvedValueOnce([
+          { id: "client-1", config: { companyEmail: email }, is_active: true },
+        ])
+        .mockResolvedValueOnce([
+          {
+            id: "email-1",
+            body: `OTPHASH: ${otpHash}`,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      supaPatch.mockResolvedValue({});
+
+      const { POST } = await import("@/app/api/reset_client_password/route");
+      const response = await POST(
+        new NextRequest("http://localhost/api/reset_client_password", {
+          method: "POST",
+          body: JSON.stringify({ email, otp: code, new_hash: legacyHash }),
+        }),
+      );
+      expect(response.status).toBe(200);
+
+      const passwordPatch = supaPatch.mock.calls.find(
+        ([table]) => table === "clients",
+      );
+      expect(passwordPatch[2].password_hash).toBe(legacyHash);
+      const { verifyPassword } = await import("@/lib/auth");
+      expect(await verifyPassword(password, legacyHash)).toBe(true);
+    });
+
     it("TC-EML-007: Account enumeration prevention - always returns sent=true", async () => {
       supaGet
         .mockResolvedValueOnce([]) // findAdmin

@@ -509,7 +509,7 @@ export default function Home() {
           ·{" "}
           <a href="/upvc/pricing" className="footer-link">Pricing</a>{" "}
           ·{" "}
-          <a href="mailto:vitarn.dev@gmail.com" className="footer-link">Contact</a>
+          <a href="mailto:vitharn.social@gmail.com" className="footer-link">Contact</a>
         </p>
         <p style={{ marginTop: 8, fontSize: 12, color: "#94a3b8" }}>
           Vitharn is an independent sole proprietorship. Not affiliated with Tally Solutions, Google, or any other company mentioned.

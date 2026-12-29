@@ -35,7 +35,7 @@ No refund is due for incorrect Customer data, unsupported devices or workflows, 
 
 ## 6. Request and processing
 
-Submit a written request to `vitarn.dev@gmail.com` within 14 days after the event relied upon. Include the Contract reference, Customer name, payment date/reference, reason, and UPI details. Vitharn will acknowledge within 3 business days and decide within 7 business days after receiving enough information. Approved refunds will be sent to the original payer’s UPI/bank method within 10 business days, subject to payment-provider processing.
+Submit a written request to `vitharn.social@gmail.com` within 14 days after the event relied upon. Include the Contract reference, Customer name, payment date/reference, reason, and UPI details. Vitharn will acknowledge within 3 business days and decide within 7 business days after receiving enough information. Approved refunds will be sent to the original payer’s UPI/bank method within 10 business days, subject to payment-provider processing.
 
 ## 7. Data after refund
 

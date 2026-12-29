@@ -16,7 +16,7 @@ export default function RefundPolicyPage() {
           <p>We offer a 7-day cooling-off period from the date of purchase. If you are not satisfied with Vitharn UPVC for any reason, contact us within 7 days for a full refund.</p>
           
           <h2 style={{ color: "#1A0A00", fontSize: 19 }}>How to Request a Refund</h2>
-          <p>Email us at <a href="mailto:vitarn.dev@gmail.com" style={{ color: "#C44A10" }}>vitarn.dev@gmail.com</a> with your business name and purchase date. We process refunds within 5 business days to the original payment method.</p>
+          <p>Email us at <a href="mailto:vitharn.social@gmail.com" style={{ color: "#C44A10" }}>vitharn.social@gmail.com</a> with your business name and purchase date. We process refunds within 5 business days to the original payment method.</p>
           
           <h2 style={{ color: "#1A0A00", fontSize: 19 }}>Upgrade Refunds</h2>
           <p>If you upgrade from a lower tier to a higher tier, only the price difference is charged. The original payment is non-refundable after 7 days.</p>
@@ -25,7 +25,7 @@ export default function RefundPolicyPage() {
           <p>Custom setup services, data migration, and branding work already completed are non-refundable.</p>
           
           <h2 style={{ color: "#1A0A00", fontSize: 19 }}>Contact</h2>
-          <p>For refund requests: <a href="mailto:vitarn.dev@gmail.com" style={{ color: "#C44A10" }}>vitarn.dev@gmail.com</a></p>
+          <p>For refund requests: <a href="mailto:vitharn.social@gmail.com" style={{ color: "#C44A10" }}>vitharn.social@gmail.com</a></p>
         </section>
         <footer style={{ padding: "18px 48px", borderTop: "1px solid #e2e8f0", textAlign: "center", fontSize: 13, color: "#7A5030" }}>
           © 2026 Vitharn ERP Services — Sole Proprietorship, Hyderabad.

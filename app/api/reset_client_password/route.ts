@@ -80,6 +80,9 @@ export async function POST(request: NextRequest) {
     const p = raw ? JSON.parse(raw) : {};
     const email = String(p.email || "").trim().toLowerCase();
     if (!email) return json({ error: "email required" }, 400);
+    if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return json({ error: "valid email required" }, 400);
+    }
     const attemptKey = authAttemptKey(request, "password-reset", email);
     const lockedFor = await isAuthLocked(attemptKey);
     if (lockedFor) return json({ error: "too many password reset attempts; try again later" }, 429);
@@ -89,7 +92,11 @@ export async function POST(request: NextRequest) {
     const client = await findClientByEmail(email);
 
     const otp = String(p.otp || "").trim();
-    const newHash = p.new_hash || "";
+    const newPassword = typeof p.new_password === "string" ? p.new_password : "";
+    // Older Flutter builds send SHA-256(password) as `new_hash`. Keep accepting
+    // that legacy format directly so those clients remain compatible; current
+    // web clients send the password over HTTPS and we bcrypt it server-side.
+    const legacyHash = typeof p.new_hash === "string" ? p.new_hash : "";
 
     if (!otp) {
       // BUG-SEC-003 (account enumeration): this used to 404 on an unknown email,
@@ -102,11 +109,8 @@ export async function POST(request: NextRequest) {
       const code = String(randomInt(100000, 1000000));
       try {
         await sendOtpEmail(email, code);
-      } catch (e: any) {
-        return json(
-          { error: "failed to send OTP: " + String(e?.message ?? e) },
-          500,
-        );
+      } catch {
+        return json({ error: "Unable to send reset code. Please try again." }, 500);
       }
       // Count every real OTP email against the same bucket so the send path
       // cannot be used to mail-bomb an address (5 sends / 15 min / email+IP).
@@ -120,8 +124,8 @@ export async function POST(request: NextRequest) {
           body: "OTPHASH: " + hashOtp(email, code),
           client_id: client ? client.id : "system",
         });
-      } catch (e: any) {
-        return json({ error: "failed to log OTP: " + String(e?.message ?? e) }, 500);
+      } catch {
+        return json({ error: "Unable to start password reset. Please try again." }, 500);
       }
       return json({ sent: true }, 200);
     }
@@ -132,7 +136,12 @@ export async function POST(request: NextRequest) {
       return json({ error: "invalid OTP" }, 403);
     }
 
-    if (!newHash) return json({ error: "new_hash required" }, 400);
+    if (!newPassword && !legacyHash) {
+      return json({ error: "new_password required" }, 400);
+    }
+    if (newPassword && (newPassword.length < 6 || Buffer.byteLength(newPassword, "utf8") > 72)) {
+      return json({ error: "password must be at least 6 characters and no more than 72 bytes" }, 400);
+    }
 
     const sent = await supaGet("sent_emails", {
       recipient: "eq." + email,
@@ -181,17 +190,18 @@ export async function POST(request: NextRequest) {
       return json({ error: "could not consume OTP, please request a new one" }, 500);
     }
 
+    const passwordHash = newPassword ? await hashPassword(newPassword) : legacyHash;
     if (admin) {
-      await supaPatch("admins", { email: "eq." + email }, { password_hash: await hashPassword(newHash) });
+      await supaPatch("admins", { email: "eq." + email }, { password_hash: passwordHash });
     } else {
-      await supaPatch("clients", { id: "eq." + client.id }, { password_hash: await hashPassword(newHash) });
+      await supaPatch("clients", { id: "eq." + client.id }, { password_hash: passwordHash });
     }
 
     await clearAuthFailures(attemptKey);
 
     return json({ success: true, role: admin ? "admin" : "customer" }, 200);
-  } catch (e: any) {
-    return json({ error: String(e?.message ?? e) }, 500);
+  } catch {
+    return json({ error: "Password reset service unavailable. Please try again." }, 500);
   }
 }
 
