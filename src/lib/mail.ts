@@ -18,10 +18,11 @@ import {
 // and is NOT the visible address. The visible From is SMTP_FROM, which must be a
 // sender verified in the Brevo dashboard.
 //
+<<<<<<< HEAD
 // Sender identity remains the separately verified SMTP mailbox, distinct from
-// the public contact address (vitharn.social@gmail.com). Keep the existing
-// sender/admin identity here; customer replies use SMTP_REPLY_TO instead.
-export const MAIL_FROM_EMAIL = (process.env.SMTP_FROM || "vitarn.dev@gmail.com").trim();
+// Verified Brevo sender domain (vitharn.in, DKIM + DMARC configured 29-12-2026).
+// Replies go to vitharn.social@gmail.com via SMTP_REPLY_TO.
+export const MAIL_FROM_EMAIL = (process.env.SMTP_FROM || "noreply@vitharn.in").trim();
 export const MAIL_FROM_NAME = (process.env.SMTP_FROM_NAME || "Vitharn ERP Services").trim();
 export const MAIL_FROM = `${MAIL_FROM_NAME} <${MAIL_FROM_EMAIL}>`;
 
