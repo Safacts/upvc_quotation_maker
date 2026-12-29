@@ -70,6 +70,7 @@ export default function LoginPage() {
     }
 
     setLoginLoading(true);
+    let navigationStarted = false;
     try {
       const res = await fetch("/api/portal_auth", {
         method: "POST",
@@ -86,12 +87,14 @@ export default function LoginPage() {
         return;
       }
       await redirectAfterAuth(data, email.trim());
+      navigationStarted = true;
     } catch {
       showError(
         "Unable to connect to the login portal. Please check your network connection and try again.",
       );
     } finally {
-      setLoginLoading(false);
+      // Keep the loading state until the full-page navigation unloads this page.
+      if (!navigationStarted) setLoginLoading(false);
     }
   }
 
