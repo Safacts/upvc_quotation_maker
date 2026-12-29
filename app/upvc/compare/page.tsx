@@ -408,7 +408,7 @@ export default function ComparePage() {
           \u00B7{" "}
           <a href="/upvc/pricing" className="footer-link">Pricing</a>{" "}
           \u00B7{" "}
-          <a href="mailto:vitarn.dev@gmail.com" className="footer-link">Contact</a>
+          <a href="mailto:vitharn.social@gmail.com" className="footer-link">Contact</a>
         </p>
         <p className="footer-fine-print">
           Vitharn is an independent sole proprietorship. Not affiliated with Tally Solutions, Vyapar, myBillBook, Google, or any other company mentioned.

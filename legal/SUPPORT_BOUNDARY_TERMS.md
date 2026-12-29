@@ -15,7 +15,7 @@ These terms define what pilot support includes, how requests are handled, and wh
 
 ## 1. Support channel and hours
 
-- **Primary channel:** `vitarn.dev@gmail.com`.
+- **Primary channel:** `vitharn.social@gmail.com`.
 - **Optional phone/WhatsApp channel:** `[number / channel]`, only if written into the Pilot Contract.
 - **Support hours:** `[days and hours, IST]`.
 - **Pilot support cap:** `[number]` hours per week and `[number]` hours total, unless Vitharn approves additional work in writing.

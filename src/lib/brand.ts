@@ -6,9 +6,9 @@
 export const BRAND = {
   name: "VITHARN ERP SERVICES",
   tagline: "Quotation & ERP software for UPVC fabricators",
-  // NOTE: mailbox is "vitarn.dev" with NO 'h' — the brand name has one, the
-  // email address does not. Do not "correct" this to vitharn.dev.
-  email: (process.env.VITHARN_BILLING_EMAIL || "vitarn.dev@gmail.com").trim(),
+  // Public billing/contact address. SMTP_FROM remains the separately verified
+  // sender identity; customer-facing replies use SMTP_REPLY_TO.
+  email: (process.env.VITHARN_BILLING_EMAIL || "vitharn.social@gmail.com").trim(),
   phone: (process.env.VITHARN_BILLING_PHONE || "").trim(),
   site: "https://erp.vitharn.in",
 } as const;

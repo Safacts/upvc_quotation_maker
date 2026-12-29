@@ -22,7 +22,7 @@ This Paid Pilot Contract (the **“Contract”**) is between **Vitharn ERP Servi
 | Vitharn ERP Services, independent sole proprietorship | `[Legal name / business name]` |
 | Proprietor: Aadi | Authorised signatory: `[Name and title]` |
 | Hyderabad, Telangana, India | `[Address]` |
-| `vitarn.dev@gmail.com` | `[Customer email]` |
+| `vitharn.social@gmail.com` | `[Customer email]` |
 | `[Phone]` | `[Phone]` |
 
 ## 2. Pilot order

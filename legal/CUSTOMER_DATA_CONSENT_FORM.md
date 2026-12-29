@@ -18,7 +18,7 @@ This form records the Customer’s instructions for data processing connected wi
 - **Customer / business:** `[Name]`
 - **Authorised representative:** `[Name and title]`
 - **Email:** `[Customer email]`
-- **Vitharn contact:** Aadi, Vitharn ERP Services, `vitarn.dev@gmail.com`, Hyderabad, Telangana, India
+- **Vitharn contact:** Aadi, Vitharn ERP Services, `vitharn.social@gmail.com`, Hyderabad, Telangana, India
 
 ## 2. Necessary pilot processing
 
@@ -46,7 +46,7 @@ Tick one choice in each row.
 | Allow Vitharn to use my business name/logo or an anonymised result in a case study | ☐ | ☐ |
 | Allow a direct quotation or testimonial to be published | ☐ | ☐ |
 
-Optional consent is not required to use the supported Pilot. A refusal will not reduce the contracted service. Consent may be withdrawn by emailing `vitarn.dev@gmail.com`; withdrawal does not affect processing already completed lawfully. Vitharn will seek separate written approval before publishing any identifiable case study or testimonial.
+Optional consent is not required to use the supported Pilot. A refusal will not reduce the contracted service. Consent may be withdrawn by emailing `vitharn.social@gmail.com`; withdrawal does not affect processing already completed lawfully. Vitharn will seek separate written approval before publishing any identifiable case study or testimonial.
 
 ## 4. Data rights and controls
 
@@ -56,7 +56,7 @@ The Customer must not upload passwords, payment-card credentials, Aadhaar number
 
 ## 5. Data incident notice
 
-The Customer must promptly report suspected unauthorised access, disclosure, or loss to `vitarn.dev@gmail.com` with “Data incident” in the subject. Vitharn will investigate, contain, and communicate material verified information as reasonably required by law and the Contract.
+The Customer must promptly report suspected unauthorised access, disclosure, or loss to `vitharn.social@gmail.com` with “Data incident” in the subject. Vitharn will investigate, contain, and communicate material verified information as reasonably required by law and the Contract.
 
 ## 6. Acknowledgement
 

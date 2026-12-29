@@ -16,7 +16,7 @@ export default function PricingPage() {
             <div className="header-meta">Pricing Plan — 2026 · Valid for first 25 clients</div>
             <h1 className="header-title">Simple pricing.<br/><em>No monthly fees for first 25 clients.</em></h1>
             <div className="header-subtitle">
-              Vitharn ERP Services &nbsp;·&nbsp; <a href="https://erp.vitharn.in">erp.vitharn.in</a> &nbsp;·&nbsp; vitarn.dev@gmail.com
+              Vitharn ERP Services &nbsp;·&nbsp; <a href="https://erp.vitharn.in">erp.vitharn.in</a> &nbsp;·&nbsp; vitharn.social@gmail.com
             </div>
           </div>
         </div>
@@ -109,7 +109,7 @@ export default function PricingPage() {
         {/* UPGRADE NOTE */}
         <div className="upgrade-note">
           <p><strong>Upgrade anytime.</strong> Only the price difference is charged. Start on Starter and move to Enterprise as your business grows — your data always transfers seamlessly.</p>
-          <a href="mailto:vitarn.dev@gmail.com" className="note-cta">Contact us to upgrade →</a>
+          <a href="mailto:vitharn.social@gmail.com" className="note-cta">Contact us to upgrade →</a>
         </div>
 
         {/* FAQ */}
@@ -157,7 +157,7 @@ export default function PricingPage() {
         {/* FOOTER */}
         <div className="footer">
           <div className="footer-left">
-            Ready to start? Email us at <a href="mailto:vitarn.dev@gmail.com" style={{ color: 'var(--rust)' }}>vitarn.dev@gmail.com</a> or visit <a href="https://erp.vitharn.in" style={{ color: 'var(--rust)' }}>erp.vitharn.in</a>. Vitharn ERP Services — Sole Proprietorship, Hyderabad.
+            Ready to start? Email us at <a href="mailto:vitharn.social@gmail.com" style={{ color: 'var(--rust)' }}>vitharn.social@gmail.com</a> or visit <a href="https://erp.vitharn.in" style={{ color: 'var(--rust)' }}>erp.vitharn.in</a>. Vitharn ERP Services — Sole Proprietorship, Hyderabad.
           </div>
           <div className="footer-right">
             7-DAY FREE TRIAL AVAILABLE<br/>
@@ -166,7 +166,7 @@ export default function PricingPage() {
           </div>
         </div>
         <div style={{ marginTop: 16, fontSize: 10, color: "#7a5438", textAlign: "center" }}>
-          <a href="/privacy" style={{ color: "var(--rust)" }}>Privacy Policy</a> · <a href="/terms" style={{ color: "var(--rust)" }}>Terms</a> · <a href="mailto:vitarn.dev@gmail.com" style={{ color: "var(--rust)" }}>Contact</a>
+          <a href="/privacy" style={{ color: "var(--rust)" }}>Privacy Policy</a> · <a href="/terms" style={{ color: "var(--rust)" }}>Terms</a> · <a href="mailto:vitharn.social@gmail.com" style={{ color: "var(--rust)" }}>Contact</a>
         </div>
 
       </div>

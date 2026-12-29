@@ -644,7 +644,7 @@ export default function WebPricingPage() {
             Your data always transfers seamlessly.
           </p>
           <div className="btn-group btn-group-center">
-            <a href="mailto:vitarn.dev@gmail.com" className="btn-download" id="ctaContactBtn">
+            <a href="mailto:vitharn.social@gmail.com" className="btn-download" id="ctaContactBtn">
               <ArrowRight size={18} /> Contact Us
             </a>
             <a href="tel:+919705146471" className="btn-webapp btn-webapp--light" id="ctaCallBtn">
@@ -670,7 +670,7 @@ export default function WebPricingPage() {
           ·{" "}
           <a href="/upvc/changelog" className="footer-link">What&apos;s New</a>{" "}
           ·{" "}
-          <a href="mailto:vitarn.dev@gmail.com" className="footer-link">Contact</a>
+          <a href="mailto:vitharn.social@gmail.com" className="footer-link">Contact</a>
         </p>
         <p className="footer-fine-print">
           Vitharn is an independent sole proprietorship. Not affiliated with Tally Solutions, Vyapar, myBillBook, Google, or any other company mentioned.

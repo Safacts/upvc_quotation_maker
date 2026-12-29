@@ -42,7 +42,7 @@ export default function SlaPage() {
           <p>Uptime credits do not apply to downtime caused by: (a) scheduled maintenance with prior notice; (b) force majeure events; (c) customer-side internet or hardware failures; or (d) customer misuse of the platform.</p>
           
           <h2 style={{ color: "#1A0A00", fontSize: 19 }}>Contact</h2>
-          <p>For SLA claims or support requests: <a href="mailto:vitarn.dev@gmail.com" style={{ color: "#C44A10" }}>vitarn.dev@gmail.com</a></p>
+          <p>For SLA claims or support requests: <a href="mailto:vitharn.social@gmail.com" style={{ color: "#C44A10" }}>vitharn.social@gmail.com</a></p>
         </section>
         <footer style={{ padding: "18px 48px", borderTop: "1px solid #e2e8f0", textAlign: "center", fontSize: 13, color: "#7A5030" }}>
           © 2026 Vitharn ERP Services — Sole Proprietorship, Hyderabad.

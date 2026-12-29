@@ -392,7 +392,7 @@ export default function ChangelogPage() {
           ·{" "}
           <a href="/upvc/compare" className="footer-link">Compare</a>{" "}
           ·{" "}
-          <a href="mailto:vitarn.dev@gmail.com" className="footer-link">Contact</a>
+          <a href="mailto:vitharn.social@gmail.com" className="footer-link">Contact</a>
         </p>
         <p className="footer-fine-print">
           Vitharn is an independent sole proprietorship. Not affiliated with Tally Solutions, Vyapar, myBillBook, Google, or any other company mentioned.

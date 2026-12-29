@@ -289,7 +289,7 @@ export default function SignupPage() {
               Thanks — your signup is with our team. We&apos;ll review your details and set up
               your account soon. If you have questions, email us at
               {" "}
-              <a href="mailto:vitarn.dev@gmail.com">vitarn.dev@gmail.com</a>.
+              <a href="mailto:vitharn.social@gmail.com">vitharn.social@gmail.com</a>.
             </p>
             {status === "rejected" && (
               <p className="signup-rejected-note">

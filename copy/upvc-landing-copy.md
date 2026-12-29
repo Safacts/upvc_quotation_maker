@@ -146,7 +146,7 @@ Join fabricators across India using Vitharn UPVC to look professional, quote fas
 © 2026 Vitharn ERP Services. Built by Aadi in Hyderabad.
 
 **Line 2 (links):**
-[Privacy Policy] · [Terms of Service] · [Pricing] · [Contact](mailto:vitarn.dev@gmail.com)
+[Privacy Policy] · [Terms of Service] · [Pricing] · [Contact](mailto:vitharn.social@gmail.com)
 
 **Line 3 (small, muted):**
 Vitharn is an independent sole proprietorship. Not affiliated with Tally Solutions, Google, or any other company mentioned.

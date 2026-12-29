@@ -490,6 +490,17 @@ describe("/api/portal_auth — session / logout / validation", () => {
     expect(await res.json()).toMatchObject({ error: "email required" });
   });
 
+  it("rejects a malformed email before database lookup or signup creation", async () => {
+    const res = await authReq({
+      mode: "login",
+      email: "not-an-email",
+      password: "anything",
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "valid email required" });
+    expect(calls).toHaveLength(0);
+  });
+
   it("returns 500 when the service key is not configured (fail closed)", async () => {
     serviceKeyConfigured = false;
     const res = await authReq({ mode: "google", email: CLIENT_EMAIL_A });
@@ -503,9 +514,12 @@ describe("/api/portal_auth — session / logout / validation", () => {
     const req = new NextRequest("https://erp.vitharn.in/api/portal_auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: "{not-json",
+      body: '{"password":"should-not-be-echoed", not-json',
     });
     const res = await POST(req);
     expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body).toEqual({ error: "Invalid JSON in request." });
+    expect(JSON.stringify(body)).not.toContain("should-not-be-echoed");
   });
 });

@@ -62,8 +62,8 @@ export async function POST(request: NextRequest) {
       }
       try {
         await sendAdminCompose({ to, subject, text });
-      } catch (e: any) {
-        return json({ error: String(e?.message ?? e) }, 500);
+      } catch {
+        return json({ error: "Unable to send email. Please try again." }, 500);
       }
       return json({ sent: true, to, subject });
     }
@@ -216,8 +216,8 @@ export async function POST(request: NextRequest) {
     }
 
     return json({ error: "unknown mode" }, 400);
-  } catch (e: any) {
-    return json({ error: String(e?.message ?? e) }, 500);
+  } catch {
+    return json({ error: "Unable to process signup request. Please try again." }, 500);
   }
 }
 

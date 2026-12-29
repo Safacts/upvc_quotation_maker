@@ -29,7 +29,7 @@ This SLA is **tier-specific** — service levels vary based on the client's sele
 
 | Channel | Low | Base | Next | Next+ | Final |
 |---------|:---:|:----:|:----:|:-----:|:-----:|
-| Email (`vitarn.dev@gmail.com`) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Email (`vitharn.social@gmail.com`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | WhatsApp support | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Priority escalation | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Dedicated account manager | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -211,9 +211,9 @@ To receive the service levels described in this SLA, the Client must:
 
 | Inquiry Type | Contact Method | Expected Response |
 |--------------|----------------|-------------------|
-| General SLA questions | Email to `vitarn.dev@gmail.com` | Per response times above |
+| General SLA questions | Email to `vitharn.social@gmail.com` | Per response times above |
 | Escalation request | WhatsApp (Final/Next+ only) | Per response times above |
-| Service report request | Email to `vitarn.dev@gmail.com` | 5 business days |
+| Service report request | Email to `vitharn.social@gmail.com` | 5 business days |
 
 ---
 
@@ -221,7 +221,7 @@ To receive the service levels described in this SLA, the Client must:
 
 <div align="center">
 
-**Vitharn ERP Services | Hyderabad, Telangana | vitarn.dev@gmail.com**
+**Vitharn ERP Services | Hyderabad, Telangana | vitharn.social@gmail.com**
 
 *This SLA is effective from `[DD-MMM-YYYY]` and supplements the Vitharn Client Services Agreement.*
 
